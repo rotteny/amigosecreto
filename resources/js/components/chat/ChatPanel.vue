@@ -4,6 +4,7 @@ import { MessageCircle, Send } from '@lucide/vue';
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue';
 import { chatThemes } from '@/components/chat/chatThemes';
 import SubmitButton from '@/components/form/SubmitButton.vue';
+import { reloadMatch } from '@/composables/useDrawnMatch';
 import { formatDay } from '@/lib/format';
 import { urls } from '@/lib/urls';
 import type { Message, MessageSide } from '@/types';
@@ -23,7 +24,13 @@ function send(): void {
     form.side = props.side;
     form.post(urls.messages(props.token), {
         preserveScroll: true,
-        onSuccess: () => form.reset('body'),
+        onSuccess: () => {
+            form.reset('body');
+
+            if (props.side === 'giver') {
+                reloadMatch();
+            }
+        },
     });
 }
 

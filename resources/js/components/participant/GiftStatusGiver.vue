@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import GiftStepper from '@/components/participant/GiftStepper.vue';
 import SubmitButton from '@/components/form/SubmitButton.vue';
 import TextField from '@/components/form/TextField.vue';
+import { reloadMatch } from '@/composables/useDrawnMatch';
 import { urls } from '@/lib/urls';
 import type { Gift } from '@/types';
 
@@ -18,7 +19,10 @@ function mark(status: 'bought' | 'shipped'): void {
         status,
         tracking_code:
             status === 'shipped' ? d.tracking_code.trim() || null : null,
-    })).put(urls.gift(props.token), { preserveScroll: true });
+    })).put(urls.gift(props.token), {
+        preserveScroll: true,
+        onSuccess: reloadMatch,
+    });
 }
 </script>
 

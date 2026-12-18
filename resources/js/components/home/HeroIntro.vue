@@ -26,7 +26,7 @@ const points = [
         </h1>
         <p class="max-w-[480px] text-lg leading-relaxed text-ink-muted">
             Crie o grupo e compartilhe o código. Cada pessoa entra com o código,
-            escolhe um PIN e guarda o próprio link. Sem conta e sem cadastro.
+            recebe o próprio link e guarda. Sem conta e sem cadastro.
         </p>
 
         <div
@@ -39,11 +39,11 @@ const points = [
             </span>
             <div class="flex flex-col gap-1">
                 <h2 class="font-display text-lg font-medium">
-                    O segredo é seu: link e PIN
+                    O segredo é o seu link
                 </h2>
                 <p class="text-[15px] leading-relaxed text-ink-muted">
-                    Só o seu link junto com o seu PIN mostram quem você tirou.
-                    Nem o organizador consegue ver. Por isso, guarde os dois.
+                    Só quem tem o seu link vê quem você tirou. Copie ou envie
+                    para você mesmo no WhatsApp: não há como recuperar.
                 </p>
             </div>
         </div>

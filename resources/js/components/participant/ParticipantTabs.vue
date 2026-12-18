@@ -53,7 +53,7 @@ const base =
             <GiverTab
                 :token="token"
                 :group="props.page.group"
-                :vault="props.page.vault"
+                :match="props.page.match"
             />
         </TabsContent>
         <TabsContent value="receiver" class="outline-offset-4">

@@ -1,79 +1,72 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { usePreferredReducedMotion } from '@vueuse/core';
 import { onMounted, ref } from 'vue';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import GiftStatusGiver from '@/components/participant/GiftStatusGiver.vue';
 import MatchCard from '@/components/reveal/MatchCard.vue';
 import MatchDetails from '@/components/reveal/MatchDetails.vue';
 import RevealStage from '@/components/reveal/RevealStage.vue';
-import VaultLocked from '@/components/reveal/VaultLocked.vue';
+import { useDrawnMatch } from '@/composables/useDrawnMatch';
 import { hasSeenReveal, markRevealSeen } from '@/lib/revealSeen';
-import { urls } from '@/lib/urls';
-import { usePreferredReducedMotion } from '@vueuse/core';
-import type { GroupSummary, Vault } from '@/types';
+import type { DrawnMatch, GroupSummary } from '@/types';
 
 const props = defineProps<{
     token: string;
     group: GroupSummary;
-    vault: Vault;
+    match?: DrawnMatch | null;
 }>();
 
+const { match, load } = useDrawnMatch(() => props.match);
 const revealed = ref(false);
-const checked = ref(false);
-const hiding = ref(false);
+const seen = ref(false);
 const reducedMotion = usePreferredReducedMotion();
 
 onMounted(async () => {
-    const seen = await hasSeenReveal(
+    const seen_ = await hasSeenReveal(
         props.group.code,
         props.group.draw_version,
     );
 
-    revealed.value = seen || reducedMotion.value === 'reduce';
-    checked.value = true;
+    seen.value = seen_;
 
-    if (revealed.value) {
+    if (seen_ || reducedMotion.value === 'reduce') {
+        await load();
+        revealed.value = true;
         void markRevealSeen(props.group.code, props.group.draw_version);
     }
 });
 
 function onRevealed(): void {
     revealed.value = true;
+    seen.value = true;
     void markRevealSeen(props.group.code, props.group.draw_version);
 }
 
+/** "Esconder" so fecha na tela; o servidor nao guarda estado de abertura. */
 function hide(): void {
-    hiding.value = true;
-    router.delete(urls.vault(props.token), {
-        preserveScroll: true,
-        onFinish: () => {
-            hiding.value = false;
-        },
-    });
+    revealed.value = false;
+}
+
+async function revealAgain(): Promise<void> {
+    await load();
+    revealed.value = true;
 }
 </script>
 
 <template>
     <div class="flex flex-col gap-10 py-2">
-        <VaultLocked v-if="!vault.open || !vault.match" :token="token" />
-
-        <template v-else-if="checked">
-            <RevealStage v-if="!revealed" @revealed="onRevealed" />
-            <template v-else>
-                <MatchCard
-                    :name="vault.match.name"
-                    :group="group"
-                    :hiding="hiding"
-                    @hide="hide"
-                />
-                <MatchDetails :match="vault.match" />
-                <GiftStatusGiver :token="token" :gift="vault.match.gift" />
-                <ChatPanel
-                    :token="token"
-                    side="giver"
-                    :messages="vault.match.messages"
-                />
-            </template>
+        <template v-if="revealed && match">
+            <MatchCard :name="match.name" :group="group" @hide="hide" />
+            <MatchDetails :match="match" />
+            <GiftStatusGiver :token="token" :gift="match.gift" />
+            <ChatPanel :token="token" side="giver" :messages="match.messages" />
         </template>
+        <RevealStage
+            v-else
+            :ready="!!match"
+            :instant="seen || reducedMotion === 'reduce'"
+            @start="load"
+            @revealed="onRevealed"
+        />
     </div>
 </template>

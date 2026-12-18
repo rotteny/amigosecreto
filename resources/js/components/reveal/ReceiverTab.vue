@@ -10,7 +10,7 @@ defineProps<{ token: string; receiving: Receiving }>();
     <div class="flex flex-col gap-8 py-2">
         <p class="text-[15px] leading-relaxed text-ink-muted">
             Alguém do grupo tirou você. Aqui você conversa com essa pessoa sem
-            saber quem é. Não precisa de PIN.
+            saber quem é.
         </p>
         <GiftStatusReceiver :token="token" :gift="receiving.gift" />
         <ChatPanel

@@ -1,27 +1,49 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import EnvelopeSeal from '@/components/reveal/EnvelopeSeal.vue';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
-const emit = defineEmits<{ revealed: [] }>();
+const props = defineProps<{ ready: boolean; instant?: boolean }>();
+const emit = defineEmits<{ start: []; revealed: [] }>();
 
 const stage = ref<'closed' | 'count'>('closed');
 const n = ref(3);
+const countDone = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
+function finishIfReady(): void {
+    if (countDone.value && props.ready) {
+        emit('revealed');
+    }
+}
+
 function start(): void {
+    emit('start');
+
+    if (props.instant) {
+        countDone.value = true;
+        stage.value = 'count';
+        finishIfReady();
+
+        return;
+    }
+
     stage.value = 'count';
     n.value = 3;
+    countDone.value = false;
     timer = setInterval(() => {
         n.value -= 1;
 
         if (n.value <= 0) {
             clearInterval(timer);
-            emit('revealed');
+            countDone.value = true;
+            finishIfReady();
         }
     }, 850);
 }
 
+watch(() => props.ready, finishIfReady);
 onBeforeUnmount(() => clearInterval(timer));
 </script>
 
@@ -33,7 +55,9 @@ onBeforeUnmount(() => clearInterval(timer));
             >
                 {{
                     stage === 'closed'
-                        ? 'Seu amigo secreto está aqui dentro.'
+                        ? instant
+                            ? 'Seu amigo secreto está guardado.'
+                            : 'Seu amigo secreto está aqui dentro.'
                         : 'Prepare-se…'
                 }}
             </h2>
@@ -50,19 +74,29 @@ onBeforeUnmount(() => clearInterval(timer));
 
         <EnvelopeSeal :shaking="stage === 'count'" />
 
-        <p
-            v-if="stage === 'count'"
-            role="status"
-            aria-live="polite"
-            class="animate-count font-display text-[88px] leading-none font-medium text-brand"
-        >
-            {{ n }}
-        </p>
+        <template v-if="stage === 'count'">
+            <p
+                v-if="!countDone"
+                role="status"
+                aria-live="polite"
+                class="animate-count font-display text-[88px] leading-none font-medium text-brand"
+            >
+                {{ n }}
+            </p>
+            <p
+                v-else
+                role="status"
+                class="flex items-center gap-2 text-sm text-ink-muted"
+            >
+                <Spinner class="size-4" />
+                Abrindo o envelope…
+            </p>
+        </template>
 
         <div v-else class="flex flex-col items-center gap-3.5">
-            <Button type="button" size="lg" @click="start"
-                >Revelar meu amigo secreto</Button
-            >
+            <Button type="button" size="lg" @click="start">
+                {{ instant ? 'Ver novamente' : 'Revelar meu amigo secreto' }}
+            </Button>
             <p class="text-[13px] text-ink-subtle">
                 Confira longe de olhares curiosos.
             </p>

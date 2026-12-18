@@ -31,7 +31,6 @@ export const urls = {
     wishes: (token: string) => `/p/${enc(token)}/desejos`,
     wish: (token: string, id: number) => `/p/${enc(token)}/desejos/${id}`,
     delivery: (token: string) => `/p/${enc(token)}/entrega`,
-    vault: (token: string) => `/p/${enc(token)}/cofre`,
     messages: (token: string) => `/p/${enc(token)}/mensagens`,
     gift: (token: string) => `/p/${enc(token)}/presente`,
     received: (token: string) => `/p/${enc(token)}/recebido`,

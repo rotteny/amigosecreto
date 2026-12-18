@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { formatMoney, formatShortDate, initialOf } from '@/lib/format';
 import type { GroupSummary } from '@/types';
 
-defineProps<{ name: string; group: GroupSummary; hiding: boolean }>();
+defineProps<{ name: string; group: GroupSummary }>();
 defineEmits<{ hide: [] }>();
 </script>
 
@@ -61,14 +61,9 @@ defineEmits<{ hide: [] }>();
                 >Local
             </div>
         </div>
-        <Button
-            type="button"
-            variant="outline"
-            :disabled="hiding"
-            @click="$emit('hide')"
-        >
+        <Button type="button" variant="outline" @click="$emit('hide')">
             <EyeOff />
-            Esconder e fechar o cofre
+            Esconder
         </Button>
     </section>
 </template>

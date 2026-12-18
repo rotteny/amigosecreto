@@ -62,7 +62,6 @@ const deleting = ref(false);
         <DeleteMeDialog
             v-model:open="deleting"
             :token="token"
-            :name="name"
             :drawn="drawn"
             :personal-url="personalUrl"
         />

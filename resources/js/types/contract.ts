@@ -92,7 +92,7 @@ export type MyProfile = {
 
 export type Receiving = { gift: Gift; messages: Message[] };
 
-export type VaultMatch = {
+export type DrawnMatch = {
     name: string;
     wishes: Wish[];
     address: string | null;
@@ -100,8 +100,6 @@ export type VaultMatch = {
     gift: Gift;
     messages: Message[];
 };
-
-export type Vault = { open: boolean; match: VaultMatch | null };
 
 export type ParticipantPageProps = {
     group: GroupSummary;
@@ -112,7 +110,8 @@ export type ParticipantPageProps = {
     /** Restricoes do grupo, para transparencia. Opcional ate o backend publicar. */
     exclusions?: { a: string; b: string }[];
     receiving: Receiving | null;
-    vault: Vault;
+    /** Opcional do Inertia: nao vem na carga inicial; buscar com router.reload({ only: ['match'] }). */
+    match?: DrawnMatch | null;
 };
 
 export type PrivacyPageProps = { contact: string | null };

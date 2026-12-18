@@ -12,7 +12,6 @@ export function useOrganizerActions(token: string) {
     const confirmDraw = ref(false);
     const confirmUndo = ref(false);
     const confirmDeleteGroup = ref(false);
-    const deleteError = ref<string | undefined>();
     const confirmRemove = ref(false);
     const confirmRemoveExclusion = ref(false);
 
@@ -73,17 +72,13 @@ export function useOrganizerActions(token: string) {
         confirmUndo.value = false;
     }
 
-    function doDeleteGroup(path: string, typedName: string): void {
+    function doDeleteGroup(path: string): void {
         processing.value = true;
-        deleteError.value = undefined;
         router.delete(urls.organizerDelete(token), {
-            data: { name: typedName },
             onSuccess: () => removeSavedGroup(path),
-            onError: (errors) => {
-                deleteError.value = errors.name;
-            },
             onFinish: () => {
                 processing.value = false;
+                confirmDeleteGroup.value = false;
             },
         });
     }
@@ -99,7 +94,6 @@ export function useOrganizerActions(token: string) {
         confirmDraw,
         confirmUndo,
         confirmDeleteGroup,
-        deleteError,
         doDeleteGroup,
         confirmRemove,
         confirmRemoveExclusion,

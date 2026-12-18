@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Mailbox } from '@lucide/vue';
 import WishCard from '@/components/participant/WishCard.vue';
-import type { VaultMatch } from '@/types';
+import type { DrawnMatch } from '@/types';
 
-defineProps<{ match: VaultMatch }>();
+defineProps<{ match: DrawnMatch }>();
 </script>
 
 <template>

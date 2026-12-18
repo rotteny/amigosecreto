@@ -12,8 +12,8 @@ const features = [
     },
     {
         number: '03',
-        title: 'Segredo de verdade',
-        text: 'Nem o organizador, nem quem copiar o banco de dados descobre quem tirou quem.',
+        title: 'Só você sabe',
+        text: 'Só quem tem o seu link vê quem você tirou. Nem o organizador sabe.',
     },
 ];
 </script>

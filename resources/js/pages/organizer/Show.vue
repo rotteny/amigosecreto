@@ -142,7 +142,6 @@ const canJoin = computed(() => editable.value && !props.group.locked);
             :actions="actions"
             :count="participants.length"
             :admin-path="pathFromUrl(admin_url)"
-            :group-name="group.name"
         />
         <GroupSettingsDialog
             v-model:open="showEdit"

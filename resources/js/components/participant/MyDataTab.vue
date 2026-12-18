@@ -43,8 +43,8 @@ defineProps<{
                 Seu link pessoal
             </h2>
             <p class="text-sm leading-relaxed text-ink-muted">
-                Este link é secreto e só seu. Junto com o PIN, ele mostra quem
-                você tirou. Guarde em um lugar seguro.
+                Este link é só seu: quem tem ele vê quem você tirou. Não há como
+                recuperar, então copie ou envie para você mesmo.
             </p>
             <SecretLinkCard
                 :url="personalUrl"

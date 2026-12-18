@@ -9,14 +9,6 @@ const ignoreManagers = {
     spellcheck: 'false',
 } as const;
 
-export const pinAttrs = {
-    ...ignoreManagers,
-    autocomplete: 'one-time-code',
-    inputmode: 'numeric',
-    maxlength: 6,
-    pattern: '[0-9]{6}',
-} as const;
-
 export const secretAttrs = {
     ...ignoreManagers,
     autocomplete: 'new-password',

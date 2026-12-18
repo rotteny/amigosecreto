@@ -67,8 +67,8 @@ const collected = [
                     </li>
                 </ul>
                 <p>
-                    Nome, desejos, endereço e mensagens ficam cifrados no banco.
-                    O PIN não é guardado em lugar nenhum.
+                    Nome, desejos, endereço e mensagens ficam protegidos no
+                    banco de dados.
                 </p>
             </PrivacySection>
 

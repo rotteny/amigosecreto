@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/components/feedback/ConfirmDialog.vue';
-import TypedConfirmDialog from '@/components/feedback/TypedConfirmDialog.vue';
 import type { useOrganizerActions } from '@/composables/useOrganizerActions';
 
 defineProps<{
     actions: ReturnType<typeof useOrganizerActions>;
     count: number;
     adminPath: string;
-    groupName: string;
 }>();
 </script>
 
@@ -31,7 +29,7 @@ defineProps<{
     <ConfirmDialog
         v-model:open="actions.confirmRemove.value"
         :title="`Remover ${actions.removing.value?.name ?? 'a pessoa'}?`"
-        description="Ela perde o acesso, e os desejos e o endereço dela são apagados. Se quiser, ela pode entrar de novo com um novo PIN."
+        description="Ela perde o acesso, e os desejos e o endereço dela são apagados. Se quiser, ela pode entrar de novo."
         confirm-label="Remover"
         :processing="actions.processing.value"
         @confirm="actions.doRemove()"
@@ -44,15 +42,12 @@ defineProps<{
         :processing="actions.processing.value"
         @confirm="actions.doRemoveExclusion()"
     />
-    <TypedConfirmDialog
+    <ConfirmDialog
         v-model:open="actions.confirmDeleteGroup.value"
         title="Apagar o grupo?"
         description="O grupo inteiro é apagado na hora: participantes, desejos, endereços, mensagens e sorteio. Não dá para desfazer."
         confirm-label="Apagar grupo"
-        :expected="groupName"
-        field-label="Digite o nome do grupo para confirmar"
         :processing="actions.processing.value"
-        :error="actions.deleteError.value"
-        @confirm="actions.doDeleteGroup(adminPath, $event)"
+        @confirm="actions.doDeleteGroup(adminPath)"
     />
 </template>

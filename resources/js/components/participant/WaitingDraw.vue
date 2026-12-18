@@ -14,7 +14,7 @@ import { Hourglass } from '@lucide/vue';
                 Esperando o sorteio
             </h2>
             <p class="text-[15px] leading-relaxed text-ink-muted">
-                Quando quem organiza sortear, é só voltar aqui com o seu PIN
+                Quando quem organiza sortear, é só voltar aqui pelo seu link
                 para ver quem você tirou. Enquanto isso, monte a sua lista de
                 desejos e deixe o endereço pronto.
             </p>

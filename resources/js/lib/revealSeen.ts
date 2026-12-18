@@ -31,7 +31,7 @@ async function hashKey(
 
 /**
  * Guarda apenas que a revelacao desta rodada do sorteio ja foi vista.
- * Nunca grava o nome tirado nem o PIN.
+ * Nunca grava o nome tirado.
  */
 export async function hasSeenReveal(
     groupCode: string,

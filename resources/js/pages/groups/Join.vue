@@ -29,8 +29,8 @@ defineProps<JoinPageProps>();
                         Entrar em {{ group.name }}
                     </h1>
                     <p class="text-[15px] leading-relaxed text-ink-muted">
-                        Escolha um PIN só seu. Depois do sorteio, o link que
-                        você vai receber e o PIN juntos mostram quem você tirou.
+                        Ao entrar, você recebe um link pessoal. É por ele que
+                        você vê quem tirou depois do sorteio, então guarde bem.
                     </p>
                 </header>
                 <JoinForm :code="code" :has-password="group.has_password" />

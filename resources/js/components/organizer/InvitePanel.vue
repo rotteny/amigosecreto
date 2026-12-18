@@ -29,7 +29,7 @@ const message = computed(
                 Convide o pessoal
             </h2>
             <p class="text-sm leading-relaxed text-ink-muted">
-                Cada pessoa entra com o código e cria o próprio PIN. Você não
+                Cada pessoa entra com o código e recebe o próprio link. Você não
                 digita ninguém, para não saber o link de ninguém.
             </p>
         </div>

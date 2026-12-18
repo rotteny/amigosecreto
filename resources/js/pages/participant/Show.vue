@@ -67,7 +67,7 @@ watch(isNewOnDevice, (value) => {
         <SecretLinkDialog
             v-model:open="showLinkDialog"
             title="Guarde o seu link secreto"
-            description="É só por ele (e pelo PIN) que você volta para ver quem tirou. Se perder o link, não há como recuperar."
+            description="É por ele que você volta para ver quem tirou. Se perder o link, não há como recuperar: guarde ou envie para você mesmo."
             :url="personal_url"
             whatsapp-text="Meu link do amigo secreto (secreto, só meu):"
             whatsapp-label="Enviar para mim no WhatsApp"
