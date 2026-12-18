@@ -9,12 +9,12 @@ final readonly class MatchPayload
 {
     private const int VERSION_BYTES = 8;
 
-    private const int ULID_BYTES = 26;
+    private const int UUID_BYTES = 36;
 
     public function __construct(public int $drawVersion, public string $receiverId)
     {
-        if (strlen($receiverId) !== self::ULID_BYTES) {
-            throw new InvalidArgumentException('O envelope só aceita ULID.');
+        if (strlen($receiverId) !== self::UUID_BYTES) {
+            throw new InvalidArgumentException('O envelope só aceita UUID.');
         }
     }
 

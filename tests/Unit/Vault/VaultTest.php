@@ -1,45 +1,34 @@
 <?php
 
-use App\Domain\Vault\KdfCost;
 use App\Domain\Vault\MatchPayload;
 use App\Domain\Vault\SecretToken;
 use App\Domain\Vault\Vault;
 use App\Exceptions\VaultNotOpened;
 
-const RECEIVER_ID = '01KCS0000000000000000000AB';
+const RECEIVER_ID = '0b8f6f0e-5d0c-4c39-9a51-0f1d2c3b4a59';
 
 beforeEach(function () {
-    $this->vault = new Vault(new KdfCost(1, 8192));
+    $this->vault = new Vault;
     $this->token = SecretToken::generate();
-    $this->keys = $this->vault->createKeys($this->token, '123456');
+    $this->keys = $this->vault->createKeys($this->token);
     $this->sealed = $this->vault->seal($this->keys->publicKey, new MatchPayload(7, RECEIVER_ID));
 });
 
-test('token e PIN certos abrem o envelope', function () {
-    $payload = $this->vault->open($this->keys, $this->sealed, $this->token, '123456');
+test('o token do link abre o envelope', function () {
+    $payload = $this->vault->open($this->keys, $this->sealed, $this->token);
 
     expect($payload->drawVersion)->toBe(7)->and($payload->receiverId)->toBe(RECEIVER_ID);
 });
 
-test('PIN errado não abre', function () {
-    $this->vault->open($this->keys, $this->sealed, $this->token, '123457');
-})->throws(VaultNotOpened::class);
-
 test('token errado não abre', function () {
-    $this->vault->open($this->keys, $this->sealed, SecretToken::generate(), '123456');
+    $this->vault->open($this->keys, $this->sealed, SecretToken::generate());
 })->throws(VaultNotOpened::class);
 
 test('o cofre de outra pessoa não abre o envelope', function () {
-    $otherKeys = $this->vault->createKeys($this->token, '123456');
+    $otherKeys = $this->vault->createKeys($this->token);
 
-    $this->vault->open($otherKeys, $this->sealed, $this->token, '123456');
+    $this->vault->open($otherKeys, $this->sealed, $this->token);
 })->throws(VaultNotOpened::class);
-
-test('cofre antigo abre depois de mudar o custo do Argon2id', function () {
-    $vault = new Vault(new KdfCost(2, 16384));
-
-    expect($vault->open($this->keys, $this->sealed, $this->token, '123456')->receiverId)->toBe(RECEIVER_ID);
-});
 
 test('envelopes têm sempre o mesmo tamanho e nunca se repetem', function () {
     $envelopes = array_map(

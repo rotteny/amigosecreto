@@ -16,7 +16,7 @@ abstract class PageRequest extends FormRequest
         abort_unless(mb_check_encoding($this->all(), 'UTF-8'), Response::HTTP_BAD_REQUEST);
     }
 
-    /** Volta só com os erros: o que foi digitado (PIN, senha, endereço) nunca vai para a sessão. */
+    /** Volta só com os erros: o que foi digitado (senha, endereço) nunca vai para a sessão. */
     protected function failedValidation(Validator $validator): void
     {
         throw new ValidationException($validator, redirect(PageUrl::for($this))->withErrors($validator));

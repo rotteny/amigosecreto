@@ -2,11 +2,13 @@
 
 namespace App\Exceptions;
 
-/** Token ou PIN errado: a autenticação do cofre não diz qual dos dois. */
-final class VaultNotOpened extends RuleViolation
+use RuntimeException;
+
+/** O token não abre o envelope. Com o link certo, só acontece se o registro foi corrompido. */
+final class VaultNotOpened extends RuntimeException
 {
     public function __construct()
     {
-        parent::__construct('PIN incorreto.', 'pin');
+        parent::__construct('O token não abre este envelope.');
     }
 }

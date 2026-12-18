@@ -15,7 +15,7 @@ return [
         'ensure_pages_exist' => false,
     ],
 
-    // O DevTools grava em disco as props de cada página: com o cofre aberto, gravaria o par em claro.
+    // O DevTools grava em disco as props de cada página: na revelação, gravaria o par em claro.
     'devtools' => [
         'enabled' => false,
     ],

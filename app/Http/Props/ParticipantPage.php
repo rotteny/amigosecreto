@@ -2,15 +2,18 @@
 
 namespace App\Http\Props;
 
+use App\Actions\FindMatch;
+use App\Models\Exclusion;
+use App\Models\Group;
 use App\Models\Message;
 use App\Models\Participant;
 use App\Models\Wish;
-use App\Support\VaultSession;
+use Inertia\Inertia;
 use SensitiveParameter;
 
 final readonly class ParticipantPage
 {
-    public function __construct(private VaultSession $vaultSession) {}
+    public function __construct(private FindMatch $findMatch) {}
 
     /** @return array<string, mixed> */
     public function of(Participant $me, #[SensitiveParameter] string $token, bool $justJoined): array
@@ -22,19 +25,31 @@ final readonly class ParticipantPage
             'personal_url' => route('participant.show', $token),
             'just_joined' => $justJoined,
             'me' => $this->profile($me),
-            'participants' => $group->participants()->orderBy('name_key')->pluck('name')->all(),
+            'participants' => $group->participantsByName()->pluck('name')->all(),
+            'exclusions' => $this->exclusions($group),
             'receiving' => $group->isDrawn() ? $this->exchange($me) : null,
-            'vault' => $this->vault($this->vaultSession->receiver($me, $group)),
+            // Só vai quando a tela pede: a carga inicial não pode estragar a revelação.
+            'match' => Inertia::optional(fn (): ?array => $this->match($me, $token)),
         ];
     }
 
-    /** @return array{open: bool, match: array<string, mixed>|null} */
-    private function vault(#[SensitiveParameter] ?Participant $receiver): array
+    /** @return array<string, mixed>|null */
+    private function match(Participant $me, #[SensitiveParameter] string $token): ?array
     {
-        return [
-            'open' => $receiver !== null,
-            'match' => $receiver === null ? null : [...$this->profile($receiver), ...$this->exchange($receiver)],
-        ];
+        $receiver = $this->findMatch->handle($me, $token);
+
+        return $receiver === null ? null : [...$this->profile($receiver), ...$this->exchange($receiver)];
+    }
+
+    /** @return array<int, array{a: string, b: string}> as regras do sorteio, para o grupo poder conferir */
+    private function exclusions(Group $group): array
+    {
+        return $group->exclusions()->with(['participantA', 'participantB'])->orderBy('id')->get()
+            ->map(fn (Exclusion $exclusion): array => [
+                'a' => $exclusion->participantA->name,
+                'b' => $exclusion->participantB->name,
+            ])
+            ->all();
     }
 
     /** @return array<string, mixed> */
@@ -58,12 +73,12 @@ final readonly class ParticipantPage
                 'status' => $receiver->gift_status->value,
                 'tracking_code' => $receiver->tracking_code,
             ],
-            'messages' => $receiver->messages()->orderBy('id')->get()
+            'messages' => $receiver->messages()->orderBy('position')->get()
                 ->map(fn (Message $message): array => [
                     'id' => $message->id,
                     'side' => $message->side->value,
                     'body' => $message->body,
-                    'created_at' => $message->created_at->toIso8601String(),
+                    'created_at' => $message->created_at->toDateString(),
                 ])
                 ->all(),
         ];

@@ -4,28 +4,29 @@ namespace App\Actions;
 
 use App\Enums\MessageSide;
 use App\Exceptions\GroupNotDrawn;
-use App\Exceptions\VaultClosed;
 use App\Models\Group;
 use App\Models\Participant;
 use App\Support\GroupTransaction;
-use App\Support\VaultSession;
+use SensitiveParameter;
 
 final readonly class SendMessage
 {
-    public function __construct(private VaultSession $vaultSession) {}
+    public function __construct(private FindMatch $findMatch) {}
 
-    /**
-     * @throws GroupNotDrawn
-     * @throws VaultClosed
-     */
-    public function handle(Participant $author, MessageSide $side, string $body): void
-    {
-        GroupTransaction::run($author->group, function (Group $group) use ($author, $side, $body): void {
+    /** @throws GroupNotDrawn */
+    public function handle(
+        Participant $author,
+        #[SensitiveParameter] string $token,
+        MessageSide $side,
+        #[SensitiveParameter] string $body,
+    ): void {
+        GroupTransaction::run($author->group, function (Group $group) use ($author, $token, $side, $body): void {
             $group->ensureDrawn();
+            $current = $group->participants()->findOrFail($author->id);
 
             $receiver = match ($side) {
-                MessageSide::Giver => $this->vaultSession->receiverOrFail($author, $group),
-                MessageSide::Receiver => $author,
+                MessageSide::Giver => $this->findMatch->handle($current, $token) ?? throw new GroupNotDrawn,
+                MessageSide::Receiver => $current,
             };
 
             $receiver->messages()->create(['side' => $side, 'body' => $body]);

@@ -14,9 +14,8 @@ class PageController extends Controller
 {
     public function show(Request $request, Participant $me, ParticipantPage $page): Response
     {
-        $token = (string) $request->route()?->originalParameter('token');
         $justJoined = $request->session()->get(JoinController::JUST_JOINED) === $me->id;
 
-        return Inertia::render('participant/Show', $page->of($me, $token, $justJoined));
+        return Inertia::render('participant/Show', $page->of($me, $this->secretToken($request, 'token'), $justJoined));
     }
 }

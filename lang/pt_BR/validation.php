@@ -167,8 +167,6 @@ return [
         'join_deadline' => 'prazo para entrar',
         'event_date' => 'data do evento',
         'password' => 'senha',
-        'pin' => 'PIN',
-        'pin_confirmation' => 'confirmação do PIN',
         'title' => 'título',
         'description' => 'descrição',
         'links' => 'links',
