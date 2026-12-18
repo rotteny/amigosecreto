@@ -63,7 +63,7 @@ test('as ações do organizador funcionam pelo link', function () {
     $url = "/o/{$this->created->adminToken}";
 
     $this->patch($url, ['name' => 'Novo', 'event_date' => today()->toDateString(), 'location' => 'Praça'])->assertRedirect($url);
-    $this->put("{$url}/senha", ['password' => 'segredo'])->assertRedirect($url);
+    $this->put("{$url}/senha", ['password' => 'segredo-da-firma'])->assertRedirect($url);
     $this->put("{$url}/trava", ['locked' => true])->assertRedirect($url);
     $this->post("{$url}/exclusoes", [
         'participant_a_id' => $this->ana->participant->id, 'participant_b_id' => $this->bia->participant->id,
@@ -75,7 +75,7 @@ test('as ações do organizador funcionam pelo link', function () {
         ->and($props['group']['has_password'])->toBeTrue()
         ->and($props['group']['locked'])->toBeTrue()
         ->and($props['exclusions'])->toHaveCount(1)
-        ->and($props['feasibility'])->toBe(['feasible' => false, 'blocked_names' => ['Ana', 'Bia']]);
+        ->and($props['feasibility'])->toBe(['feasible' => false, 'blocked_names' => ['Ana', 'Bia'], 'forced_names' => []]);
 
     $this->post("{$url}/sorteio")->assertRedirect($url);
     $flash = $this->get($url)->inertiaPage()['flash']['toast'];

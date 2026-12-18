@@ -12,6 +12,7 @@ use App\Actions\UpdateGroup;
 use App\Exceptions\GroupAlreadyDrawn;
 use App\Exceptions\InvalidExclusion;
 use App\Exceptions\JoinRefused;
+use App\Exceptions\WrongGroupPassword;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 beforeEach(function () {
@@ -51,8 +52,8 @@ test('trancar impede novas entradas e destrancar libera', function () {
 
 test('a senha pode ser trocada e removida', function () {
     app(SetGroupPassword::class)->handle($this->group, 'nova');
-    expect(fn () => joinMany($this->group, 'Eva'))->toThrow(JoinRefused::class);
-    app(JoinGroup::class)->handle($this->group->code, 'Eva', TEST_PIN, 'nova');
+    expect(fn () => joinMany($this->group, 'Eva'))->toThrow(WrongGroupPassword::class);
+    app(JoinGroup::class)->handle($this->group->code, 'Eva', 'nova');
 
     app(SetGroupPassword::class)->handle($this->group, null);
     joinMany($this->group, 'Fabi');

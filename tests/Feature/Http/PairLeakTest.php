@@ -1,10 +1,11 @@
 <?php
 
 use App\Actions\DrawGroup;
-use App\Actions\OpenVault;
+use App\Actions\UndoDraw;
 use App\Models\Participant;
 use App\Models\Wish;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 
 beforeEach(function () {
     $this->created = createGroup();
@@ -18,14 +19,6 @@ beforeEach(function () {
     app(DrawGroup::class)->handle($this->created->group);
 });
 
-/** @return array<string, string> quem cada pessoa tirou, direto do cofre, sem passar pela sessão */
-function realPairs(array $joined): array
-{
-    return Arr::mapWithKeys($joined, fn ($one) => [
-        $one->participant->id => app(OpenVault::class)->handle($one->participant->fresh(), $one->token, TEST_PIN)->receiver->id,
-    ]);
-}
-
 function withoutDrawVersion(array $props): array
 {
     Arr::forget($props, 'group.draw_version');
@@ -33,7 +26,7 @@ function withoutDrawVersion(array $props): array
     return $props;
 }
 
-test('com o cofre fechado, nenhuma página muda quando os pares mudam', function () {
+test('sem pedir a revelação, nenhuma página muda quando os pares mudam', function () {
     $read = fn (): array => [
         'organizador' => withoutDrawVersion(organizerProps($this->created)),
         'participantes' => array_map(fn ($one) => withoutDrawVersion(participantProps($one)), $this->joined),
@@ -41,17 +34,17 @@ test('com o cofre fechado, nenhuma página muda quando os pares mudam', function
         'entrar' => $this->get("/entrar/{$this->created->group->code}")->inertiaProps(),
     ];
 
-    $pairs = realPairs($this->joined);
+    $pairs = realPairs(...$this->joined);
     $pages = $read();
 
     do {
         app(DrawGroup::class)->handle($this->created->group);
-    } while (array_intersect_assoc(realPairs($this->joined), $pairs) !== []);
+    } while (array_intersect_assoc(realPairs(...$this->joined), $pairs) !== []);
 
     expect($read())->toBe($pages);
 });
 
-test('com o cofre fechado, a página só traz dados da própria pessoa', function () {
+test('sem pedir a revelação, a página só traz dados da própria pessoa', function () {
     foreach ($this->joined as $one) {
         $body = $this->get("/p/{$one->token}")->assertOk()->getContent();
 
@@ -76,29 +69,40 @@ test('o organizador recebe exatamente os campos do contrato', function () {
         ->and($body)->not->toContain('Endereco-')->not->toContain('Desejo-')->not->toContain('sealed')->not->toContain('gift_status');
 });
 
-test('o cofre aberto numa sessão não abre o de outra pessoa nem o do organizador', function () {
-    [$ana, $bia] = $this->joined;
-    openVaultOf($ana);
+test('a carga inicial não traz o par, e a revelação só traz quando é pedida', function () {
+    [$ana] = $this->joined;
+    $receiver = Participant::query()->findOrFail(realPairs(...$this->joined)[$ana->participant->id]);
 
-    expect(participantProps($ana)['vault']['open'])->toBeTrue()
-        ->and(participantProps($bia)['vault'])->toBe(['open' => false, 'match' => null])
-        ->and(json_encode(organizerProps($this->created)))->not->toContain('Endereco-');
+    expect(participantProps($ana))->not->toHaveKey('match')
+        ->and(revealMatch($ana->token))->toMatchArray(['name' => $receiver->name, 'address' => "Endereco-{$receiver->name}"])
+        ->and(array_keys(revealMatch($ana->token)))->toBe(['name', 'wishes', 'address', 'delivery_notes', 'gift', 'messages'])
+        ->and(participantProps($ana))->not->toHaveKey('match');
 });
 
-test('sorteio, erro de PIN e revelação não devolvem o par na própria resposta', function () {
+test('antes do sorteio a revelação é nula', function () {
+    app(UndoDraw::class)->handle($this->created->group);
+
+    expect(revealMatch($this->joined[0]->token))->toBeNull();
+});
+
+test('revelar, conversar e marcar o presente não deixam o par na sessão nem no cache', function () {
     [$ana] = $this->joined;
-    $receiverId = realPairs($this->joined)[$ana->participant->id];
-    $receiver = Participant::query()->findOrFail($receiverId);
+    $receiver = Participant::query()->findOrFail(realPairs(...$this->joined)[$ana->participant->id]);
+    Cache::spy();
 
-    $responses = [
-        $this->post("/o/{$this->created->adminToken}/sorteio"),
-        openVaultOf($ana, '999999'),
-        openVaultOf($ana),
-    ];
+    revealMatch($ana->token);
+    $this->post("/p/{$ana->token}/mensagens", ['side' => 'giver', 'body' => 'Oi'])->assertRedirect();
+    $this->put("/p/{$ana->token}/presente", ['status' => 'bought'])->assertRedirect();
 
-    foreach ($responses as $response) {
-        $response->assertRedirect();
-        $everything = $response->getContent().$response->headers;
-        expect($everything)->not->toContain($receiver->id)->not->toContain("Endereco-{$receiver->name}");
+    expect($receiver->messages()->count())->toBe(1)
+        ->and(json_encode(session()->all()))->not->toContain($receiver->id)->not->toContain($receiver->name);
+    Cache::shouldNotHaveReceived('put');
+});
+
+test('sortear não devolve nenhum par na própria resposta', function () {
+    $response = $this->post("/o/{$this->created->adminToken}/sorteio")->assertRedirect();
+
+    foreach ($this->joined as $one) {
+        expect($response->getContent().$response->headers)->not->toContain($one->participant->id);
     }
 });

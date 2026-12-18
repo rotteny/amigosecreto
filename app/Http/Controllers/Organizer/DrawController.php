@@ -14,7 +14,7 @@ class DrawController extends Controller
     {
         $drawGroup->handle($group);
 
-        return $this->done('Sorteio feito! Cada pessoa já pode abrir o próprio cofre.');
+        return $this->done('Sorteio feito! Cada pessoa já pode ver quem tirou no próprio link.');
     }
 
     public function destroy(Group $group, UndoDraw $undoDraw): RedirectResponse

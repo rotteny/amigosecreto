@@ -2,12 +2,11 @@
 
 use App\Actions\AddExclusion;
 use App\Actions\DrawGroup;
+use App\Actions\FindMatch;
 use App\Actions\JoinedParticipant;
-use App\Actions\OpenVault;
 use App\Actions\UndoDraw;
 use App\Enums\GiftStatus;
 use App\Exceptions\DrawImpossible;
-use App\Exceptions\GroupNotDrawn;
 use App\Exceptions\NotEnoughParticipants;
 use App\Exceptions\VaultNotOpened;
 use App\Models\Group;
@@ -18,15 +17,14 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * @param  list<JoinedParticipant>  $joined
- * @return array<string, Participant> quem foi tirado, por id de quem presenteia
+ * @return array<string, Participant|null> quem foi tirado, por id de quem presenteia
  */
 function openAll(array $joined): array
 {
     $matches = [];
 
     foreach ($joined as $one) {
-        $opened = app(OpenVault::class)->handle($one->participant->fresh(), $one->token, TEST_PIN);
-        $matches[$one->participant->id] = $opened->receiver;
+        $matches[$one->participant->id] = app(FindMatch::class)->handle($one->participant->fresh(), $one->token);
     }
 
     return $matches;
@@ -61,18 +59,16 @@ test('cada pessoa abre só o próprio envelope e o conjunto é um sorteio válid
         ->and($group->draw_version)->toBe(1);
 });
 
-test('PIN ou token errado não revela nada', function () {
+test('o token de outra pessoa não abre o envelope', function () {
     app(DrawGroup::class)->handle($this->group);
     [$ana, $bia] = $this->joined;
-    $open = app(OpenVault::class);
 
-    expect(fn () => $open->handle($ana->participant->fresh(), $ana->token, '000000'))->toThrow(VaultNotOpened::class)
-        ->and(fn () => $open->handle($ana->participant->fresh(), $bia->token, TEST_PIN))->toThrow(VaultNotOpened::class);
-});
+    app(FindMatch::class)->handle($ana->participant->fresh(), $bia->token);
+})->throws(VaultNotOpened::class);
 
 test('antes do sorteio não há o que abrir', function () {
-    openAll($this->joined);
-})->throws(GroupNotDrawn::class);
+    expect(array_filter(openAll($this->joined)))->toBe([]);
+});
 
 test('três participantes bastam e dois não', function () {
     $three = createGroup()->group;
@@ -144,7 +140,7 @@ test('nenhuma linha do banco liga quem presenteia a quem recebe', function () {
     }
 });
 
-test('abrir o cofre não escreve nada no banco', function () {
+test('ver quem tirou não escreve nada no banco', function () {
     app(DrawGroup::class)->handle($this->group);
     $before = dumpDatabase();
     openAll($this->joined);

@@ -21,6 +21,16 @@ class WishRequest extends PageRequest
         return ['links.*.url' => 'O link deve começar com http:// ou https:// e ser válido.'];
     }
 
+    /** @return array{title: string, description: string|null, links: list<string>} */
+    public function wish(): array
+    {
+        return [
+            'title' => $this->validated('title'),
+            'description' => $this->validated('description'),
+            'links' => $this->validated('links'),
+        ];
+    }
+
     protected function prepareForValidation(): void
     {
         parent::prepareForValidation();

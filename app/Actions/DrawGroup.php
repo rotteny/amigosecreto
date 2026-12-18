@@ -6,6 +6,7 @@ use App\Domain\Draw\Drawer;
 use App\Domain\Vault\MatchPayload;
 use App\Domain\Vault\Vault;
 use App\Exceptions\DrawImpossible;
+use App\Exceptions\DrawPredictable;
 use App\Exceptions\NotEnoughParticipants;
 use App\Models\Group;
 use App\Models\Participant;
@@ -20,10 +21,12 @@ final readonly class DrawGroup
     /**
      * @throws NotEnoughParticipants
      * @throws DrawImpossible
+     * @throws DrawPredictable
      */
     public function handle(Group $group): void
     {
         GroupTransaction::run($group, function (Group $group): void {
+            $group->removeThoseWhoLeft();
             $pairs = $this->drawer->draw($group->drawPool());
 
             $group->eraseDrawTraces();

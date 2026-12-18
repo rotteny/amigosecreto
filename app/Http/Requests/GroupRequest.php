@@ -11,6 +11,9 @@ abstract class GroupRequest extends PageRequest
     /** Primeira data aceita para o evento, em YYYY-MM-DD. */
     abstract protected function earliestEventDate(): string;
 
+    /** Última data aceita, dentro do teto de guarda dos dados. */
+    abstract protected function latestEventDate(): string;
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -22,7 +25,7 @@ abstract class GroupRequest extends PageRequest
             'event_date' => [
                 'bail', 'required', 'string', 'date_format:Y-m-d',
                 'after_or_equal:'.$this->earliestEventDate(),
-                'before_or_equal:'.today()->addYears(2)->toDateString(),
+                'before_or_equal:'.$this->latestEventDate(),
             ],
             'join_deadline' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'before_or_equal:event_date'],
         ];
@@ -33,7 +36,7 @@ abstract class GroupRequest extends PageRequest
     {
         return [
             'event_date.after_or_equal' => 'A data do evento não pode estar no passado.',
-            'event_date.before_or_equal' => 'A data do evento deve ser nos próximos dois anos.',
+            'event_date.before_or_equal' => 'A data do evento deve ser até um ano depois da criação do grupo.',
             'join_deadline.before_or_equal' => 'O prazo para entrar não pode passar da data do evento.',
             'gift_value_cents.max' => 'O valor do presente não pode passar de R$ 100.000,00.',
         ];

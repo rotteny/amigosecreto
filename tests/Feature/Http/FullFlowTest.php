@@ -6,7 +6,7 @@ use App\Models\Participant;
 test('cinco pessoas: criar, entrar, sortear, revelar, conversar e confirmar', function () {
     $adminUrl = $this->post('/grupos', [
         'name' => 'Firma', 'gift_value_cents' => 5000, 'location' => 'Sala 2',
-        'event_date' => today()->addWeek()->toDateString(), 'password' => 'segredo',
+        'event_date' => today()->addWeek()->toDateString(), 'password' => 'segredo-da-firma',
     ])->assertRedirect()->headers->get('Location');
     $code = Group::query()->sole()->code;
 
@@ -16,11 +16,10 @@ test('cinco pessoas: criar, entrar, sortear, revelar, conversar e confirmar', fu
         ->where('group', ['name' => 'Firma', 'has_password' => true, 'joinable' => true, 'reason' => null]));
 
     $urls = [];
-    foreach (['Ana', 'Bia', 'Caio', 'Duda', 'Eva'] as $index => $name) {
+    foreach (['Ana', 'Bia', 'Caio', 'Duda', 'Eva'] as $name) {
         $this->flushSession();
-        $pin = "00000{$index}";
         $urls[$name] = $this->post('/entrar', [
-            'code' => $code, 'name' => $name, 'password' => 'segredo', 'pin' => $pin, 'pin_confirmation' => $pin,
+            'code' => $code, 'name' => $name, 'password' => 'segredo-da-firma',
         ])->assertSessionHasNoErrors()->headers->get('Location');
 
         $this->get($urls[$name])->assertInertia(fn ($page) => $page
@@ -28,7 +27,7 @@ test('cinco pessoas: criar, entrar, sortear, revelar, conversar e confirmar', fu
             ->where('just_joined', true)
             ->where('personal_url', $urls[$name])
             ->where('receiving', null)
-            ->where('vault', ['open' => false, 'match' => null]));
+            ->missing('match'));
         $this->get($urls[$name])->assertInertia(fn ($page) => $page->where('just_joined', false));
 
         $this->post("{$urls[$name]}/desejos", ['title' => "Desejo de {$name}", 'links' => ['https://loja.example/1', '']])
@@ -42,15 +41,14 @@ test('cinco pessoas: criar, entrar, sortear, revelar, conversar e confirmar', fu
     $this->get($adminUrl)->assertInertia(fn ($page) => $page
         ->component('organizer/Show')
         ->where('group.drawn', true)->where('group.locked', true)->where('group.participants_count', 5)
-        ->where('participants.0.wishes_count', 1)->where('participants.0.has_address', true)
+        ->where('participants.0.wishes_count', null)->where('participants.0.has_address', null)
         ->missing('participants.0.address')
         ->hasFlash('toast.type', 'success'));
 
     $matches = [];
-    foreach (array_keys($urls) as $index => $name) {
+    foreach (array_keys($urls) as $name) {
         $this->flushSession();
-        $this->post("{$urls[$name]}/cofre", ['pin' => "00000{$index}"])->assertRedirect($urls[$name])->assertSessionHasNoErrors();
-        $match = $this->get($urls[$name])->inertiaProps('vault.match');
+        $match = revealMatch(basename($urls[$name]));
         $matches[$name] = $match['name'];
 
         expect($match['name'])->not->toBe($name)

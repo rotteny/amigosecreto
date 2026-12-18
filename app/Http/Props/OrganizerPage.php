@@ -28,18 +28,23 @@ final readonly class OrganizerPage
             'feasibility' => [
                 'feasible' => $feasibility->feasible,
                 'blocked_names' => $feasibility->blockedNames,
+                'forced_names' => $feasibility->forcedNames,
             ],
         ];
     }
 
-    /** @return list<array{id: string, name: string, wishes_count: int, has_address: bool}> */
+    /**
+     * Depois do sorteio as contagens somem: mudanças ali poderiam apontar quem agiu.
+     *
+     * @return list<array{id: string, name: string, wishes_count: int|null, has_address: bool|null}>
+     */
     private function participants(Group $group): array
     {
-        return array_values($group->participants()->withCount('wishes')->orderBy('name_key')->get()
+        return array_values($group->participantsByName()
             ->map(fn (Participant $participant): array => [
                 ...$this->person($participant),
-                'wishes_count' => (int) $participant->getAttribute('wishes_count'),
-                'has_address' => filled($participant->address),
+                'wishes_count' => $group->isDrawn() ? null : (int) $participant->getAttribute('wishes_count'),
+                'has_address' => $group->isDrawn() ? null : filled($participant->address),
             ])
             ->all());
     }

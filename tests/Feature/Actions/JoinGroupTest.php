@@ -2,6 +2,8 @@
 
 use App\Actions\JoinGroup;
 use App\Exceptions\JoinRefused;
+use App\Exceptions\RuleViolation;
+use App\Exceptions\WrongGroupPassword;
 use App\Models\Group;
 use App\Models\Participant;
 use Illuminate\Database\Events\TransactionBeginning;
@@ -9,7 +11,7 @@ use Illuminate\Support\Facades\Event;
 
 function tryToJoin(Group $group, string $name = 'Ana', ?string $password = null): void
 {
-    app(JoinGroup::class)->handle($group->code, $name, TEST_PIN, $password);
+    app(JoinGroup::class)->handle($group->code, $name, $password);
 }
 
 /** Muda o grupo depois das checagens prévias e antes da checagem dentro da transação. */
@@ -28,7 +30,7 @@ test('entra e recebe um token que o banco não guarda', function () {
 });
 
 test('código desconhecido é recusado', function () {
-    app(JoinGroup::class)->handle('XXXXXX', 'Ana', TEST_PIN);
+    app(JoinGroup::class)->handle('XXXXXX', 'Ana');
 })->throws(JoinRefused::class, 'Nenhum grupo encontrado');
 
 test('nome repetido é recusado sem diferenciar maiúsculas, acentuadas ou não', function () {
@@ -48,8 +50,8 @@ test('o mesmo nome pode existir em grupos diferentes', function () {
 test('a senha do grupo é exigida', function () {
     $group = createGroup(password: 'segredo')->group;
 
-    expect(fn () => tryToJoin($group))->toThrow(JoinRefused::class, 'Senha')
-        ->and(fn () => tryToJoin($group, password: 'errada'))->toThrow(JoinRefused::class, 'Senha');
+    expect(fn () => tryToJoin($group))->toThrow(WrongGroupPassword::class)
+        ->and(fn () => tryToJoin($group, password: 'errada'))->toThrow(WrongGroupPassword::class);
 
     tryToJoin($group, password: 'segredo');
     expect($group->participants()->count())->toBe(1);
@@ -70,7 +72,7 @@ test('a regra é conferida de novo dentro da transação', function (array $chan
     $group = createGroup()->group;
     changeGroupWhenTransactionBegins($group, $changes);
 
-    expect(fn () => tryToJoin($group))->toThrow(JoinRefused::class)
+    expect(fn () => tryToJoin($group))->toThrow(RuleViolation::class)
         ->and(Participant::query()->count())->toBe(0);
 })->with([
     'trancado' => [['locked_at' => '2026-12-18 10:00:00']],

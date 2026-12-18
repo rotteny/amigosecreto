@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Exceptions\GroupAlreadyDrawn;
 use App\Models\Group;
 use App\Support\GroupTransaction;
+use App\Support\WalCheckpoint;
 
 final class RemoveParticipant
 {
@@ -15,5 +16,7 @@ final class RemoveParticipant
             $group->ensureNotDrawn();
             $group->participants()->findOrFail($participantId)->delete();
         });
+
+        WalCheckpoint::run();
     }
 }

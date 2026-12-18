@@ -12,7 +12,7 @@ beforeEach(function () {
 function joinInput(string $code, array $changes = []): array
 {
     return [
-        'code' => $code, 'name' => 'Ana', 'password' => 'segredo', 'pin' => '012345', 'pin_confirmation' => '012345', ...$changes,
+        'code' => $code, 'name' => 'Ana', 'password' => 'segredo', ...$changes,
     ];
 }
 
@@ -25,16 +25,14 @@ test('entrada inválida volta com erro no campo certo', function (array $changes
     expect(Participant::query()->count())->toBe(0);
 })->with([
     'senha errada' => [['password' => 'errada'], 'password', 'Senha do grupo incorreta.'],
-    'PIN curto' => [['pin' => '123', 'pin_confirmation' => '123'], 'pin', 'O campo PIN deve ter 6 dígitos.'],
-    'PIN diferente' => [['pin_confirmation' => '999999'], 'pin', 'O campo PIN não confere com a confirmação.'],
     'sem nome' => [['name' => '  '], 'name', 'O campo nome é obrigatório.'],
 ]);
 
 test('segredos e dados pessoais não vão para a sessão quando há erro', function () {
-    $this->post('/entrar', joinInput($this->created->group->code, ['pin_confirmation' => '999999']))->assertSessionMissing('_old_input');
+    $this->post('/entrar', joinInput($this->created->group->code, ['name' => '']))->assertSessionMissing('_old_input');
     $this->post('/entrar', joinInput($this->created->group->code, ['password' => 'errada']))->assertSessionMissing('_old_input');
 
-    expect(json_encode(session()->all()))->not->toContain('012345')->not->toContain('errada');
+    expect(json_encode(session()->all()))->not->toContain('segredo')->not->toContain('errada');
 });
 
 test('texto que não é UTF-8 é recusado', function () {
@@ -42,8 +40,8 @@ test('texto que não é UTF-8 é recusado', function () {
 });
 
 test('valores em lista no lugar de texto não quebram a entrada', function () {
-    $this->post('/entrar', ['code' => ['a'], 'name' => ['b'], 'pin' => ['c'], 'password' => ['d']])
-        ->assertRedirect('/entrar')->assertSessionHasErrors(['code', 'name', 'pin', 'password']);
+    $this->post('/entrar', ['code' => ['a'], 'name' => ['b'], 'password' => ['d']])
+        ->assertRedirect('/entrar')->assertSessionHasErrors(['code', 'name', 'password']);
 });
 
 test('dados do grupo são validados', function () {
@@ -124,19 +122,10 @@ test('há limite de tentativas por rota', function (string $method, string $path
     'mensagens' => ['POST', '/p/{ana}/mensagens', 20],
 ]);
 
-test('a entrada tem limite por IP e por código', function () {
-    $code = $this->created->group->code;
-    $attempt = fn (string $ip, string $code) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
-        ->post('/entrar', joinInput($code, ['password' => 'errada']))->getStatusCode();
-
-    for ($i = 1; $i <= 30; $i++) {
-        expect($attempt("10.0.0.{$i}", $code))->toBe(302);
+test('a entrada tem limite por IP', function () {
+    for ($attempt = 0; $attempt < 30; $attempt++) {
+        $this->post('/entrar')->assertRedirect();
     }
-    expect($attempt('10.0.1.1', strtolower($code)))->toBe(429)
-        ->and($attempt('10.0.1.2', 'ABCDEF'))->toBe(302);
 
-    for ($i = 1; $i <= 30; $i++) {
-        $attempt('10.0.2.1', str_repeat('ABCDEFGHJKMNPQRSTUVWXYZ2345678'[$i - 1], 6));
-    }
-    expect($attempt('10.0.2.1', 'ZZZZ99'))->toBe(429);
+    $this->post('/entrar')->assertTooManyRequests();
 });

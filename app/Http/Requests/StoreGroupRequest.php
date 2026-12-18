@@ -13,4 +13,9 @@ class StoreGroupRequest extends GroupRequest
     {
         return today()->toDateString();
     }
+
+    protected function latestEventDate(): string
+    {
+        return today()->addYear()->toDateString();
+    }
 }
