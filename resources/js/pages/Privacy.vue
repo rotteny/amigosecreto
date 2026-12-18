@@ -25,7 +25,7 @@ const collected = [
     ],
     [
         'Endereço de IP',
-        'Para barrar abuso. Fica só como um código que não volta ao IP, durante alguns minutos.',
+        'Para barrar abuso. Fica só como um código que não volta ao IP: por cerca de 1 minuto no uso normal e por até 1 hora depois de errar a senha de um grupo.',
         'Ninguém.',
     ],
 ];
