@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Participant;
 
 use App\Actions\UpdateGift;
+use App\Enums\GiftStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateGiftRequest;
 use App\Models\Participant;
@@ -15,6 +16,8 @@ class GiftController extends Controller
     {
         $updateGift->handle($me, $this->secretToken($request, 'token'), $request->status(), $request->validated('tracking_code'), $request->drawVersion());
 
-        return $this->done('Situação do presente atualizada.');
+        return $this->done($request->status() === GiftStatus::Shipped
+            ? 'Avisamos que o presente foi enviado.'
+            : 'Avisamos que o presente foi comprado.');
     }
 }

@@ -94,3 +94,14 @@ test('a versão do sorteio é obrigatória e inteira', function () {
     $this->put("{$url}/presente", ['status' => 'bought', 'draw_version' => 'x'])->assertSessionHasErrors('draw_version');
     $this->put("{$url}/recebido")->assertSessionHasErrors('draw_version');
 });
+
+test('cada passo do presente responde com um aviso que diz o que aconteceu', function () {
+    $url = "/p/{$this->ana->token}/presente";
+
+    $this->put($url, ['draw_version' => 1, 'status' => 'bought'])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Avisamos que o presente foi comprado.']);
+    $this->put($url, ['draw_version' => 1, 'status' => 'shipped', 'tracking_code' => 'BR1'])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Avisamos que o presente foi enviado.']);
+    $this->put("/p/{$this->receiverToken}/recebido", ['draw_version' => 1])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Avisamos quem tirou você que o presente chegou.']);
+});

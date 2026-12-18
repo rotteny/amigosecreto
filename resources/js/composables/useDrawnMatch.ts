@@ -39,6 +39,6 @@ export function useDrawnMatch(incoming: () => DrawnMatch | null | undefined) {
 }
 
 /** Recarrega so o `match` (depois de enviar mensagem ou status). */
-export function reloadMatch(): void {
-    router.reload({ only: ['match'] });
+export function reloadMatch(onFinish?: () => void): void {
+    router.reload({ only: ['match'], onFinish });
 }

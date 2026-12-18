@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { PackageCheck } from '@lucide/vue';
+import { Copy, PackageCheck } from '@lucide/vue';
 import { ref } from 'vue';
 import GiftStepper from '@/components/participant/GiftStepper.vue';
 import SubmitButton from '@/components/form/SubmitButton.vue';
+import { Button } from '@/components/ui/button';
+import { copyToClipboard } from '@/lib/share';
 import { urls } from '@/lib/urls';
 import type { Gift } from '@/types';
 
@@ -40,26 +42,46 @@ function confirmReceived(): void {
                 >Ainda não há novidades sobre o seu presente.</template
             >
             <template v-else-if="gift.status === 'bought'"
-                >Seu presente já foi comprado.</template
+                >Seu presente foi comprado.</template
             >
-            <template v-else-if="gift.status === 'shipped'">
-                Seu presente está a caminho.
-                <template v-if="gift.tracking_code">
-                    Código de rastreio:
-                    <strong class="select-all">{{ gift.tracking_code }}</strong>
-                </template>
-            </template>
+            <template v-else-if="gift.status === 'shipped'"
+                >Seu presente está a caminho.</template
+            >
             <template v-else>Você confirmou que recebeu. Aproveite.</template>
         </p>
-        <SubmitButton
-            v-if="gift.status !== 'received'"
-            variant="pine"
-            class="self-start"
-            :processing="busy"
-            @click="confirmReceived"
+        <div
+            v-if="gift.tracking_code && gift.status !== 'received'"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted"
         >
-            <PackageCheck />
-            Recebi meu presente
-        </SubmitButton>
+            <span>
+                Código de rastreio:
+                <strong class="text-ink select-all">{{
+                    gift.tracking_code
+                }}</strong>
+            </span>
+            <Button
+                variant="outline"
+                size="sm"
+                @click="copyToClipboard(gift.tracking_code, 'Código copiado.')"
+            >
+                <Copy />
+                Copiar código
+            </Button>
+        </div>
+        <div v-if="gift.status !== 'received'" class="flex flex-col gap-2">
+            <SubmitButton
+                variant="pine"
+                class="self-start"
+                :processing="busy"
+                @click="confirmReceived"
+            >
+                <PackageCheck />
+                Confirmar que recebi
+            </SubmitButton>
+            <p class="text-[13px] text-ink-subtle">
+                Avisa quem tirou você que o presente chegou. Só confirme depois
+                de receber.
+            </p>
+        </div>
     </section>
 </template>

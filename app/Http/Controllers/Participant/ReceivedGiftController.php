@@ -15,6 +15,6 @@ class ReceivedGiftController extends Controller
     {
         $confirmReceived->handle($me, $request->drawVersion());
 
-        return $this->done('Recebimento confirmado.');
+        return $this->done('Avisamos quem tirou você que o presente chegou.');
     }
 }
