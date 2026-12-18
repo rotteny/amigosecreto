@@ -11,6 +11,8 @@ use Throwable;
 /** Vale para todas as respostas, inclusive as de erro: as URLs carregam segredos. */
 class SecurityHeaders
 {
+    private const int HSTS_SECONDS = 365 * 24 * 60 * 60;
+
     public function handle(Request $request, Closure $next): Response
     {
         $nonce = Vite::useCspNonce();
@@ -22,6 +24,10 @@ class SecurityHeaders
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
         ]);
+
+        if (app()->isProduction() && $request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age='.self::HSTS_SECONDS);
+        }
 
         if (! $request->routeIs('home')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
