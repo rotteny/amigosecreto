@@ -7,7 +7,11 @@ import { reloadMatch } from '@/composables/useDrawnMatch';
 import { urls } from '@/lib/urls';
 import type { Gift } from '@/types';
 
-const props = defineProps<{ token: string; gift: Gift }>();
+const props = defineProps<{
+    token: string;
+    gift: Gift;
+    drawVersion: number;
+}>();
 
 const form = useForm({
     status: 'bought' as 'bought' | 'shipped',
@@ -16,6 +20,7 @@ const form = useForm({
 
 function mark(status: 'bought' | 'shipped'): void {
     form.transform((d) => ({
+        draw_version: props.drawVersion,
         status,
         tracking_code:
             status === 'shipped' ? d.tracking_code.trim() || null : null,

@@ -13,6 +13,7 @@ const props = defineProps<{
     token: string;
     side: MessageSide;
     messages: Message[];
+    drawVersion: number;
 }>();
 
 const theme = computed(() => chatThemes[props.side]);
@@ -22,16 +23,19 @@ const form = useForm({ side: props.side, body: '' });
 
 function send(): void {
     form.side = props.side;
-    form.post(urls.messages(props.token), {
-        preserveScroll: true,
-        onSuccess: () => {
-            form.reset('body');
+    form.transform((d) => ({ ...d, draw_version: props.drawVersion })).post(
+        urls.messages(props.token),
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset('body');
 
-            if (props.side === 'giver') {
-                reloadMatch();
-            }
+                if (props.side === 'giver') {
+                    reloadMatch();
+                }
+            },
         },
-    });
+    );
 }
 
 watch(

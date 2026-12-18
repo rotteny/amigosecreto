@@ -51,6 +51,7 @@ const base =
 
         <TabsContent value="giver" class="outline-offset-4">
             <GiverTab
+                :key="page.group.draw_version"
                 :token="token"
                 :group="props.page.group"
                 :match="props.page.match"
@@ -61,6 +62,7 @@ const base =
                 v-if="page.receiving"
                 :token="token"
                 :receiving="page.receiving"
+                :draw-version="page.group.draw_version"
             />
         </TabsContent>
         <TabsContent value="mine" class="outline-offset-4">

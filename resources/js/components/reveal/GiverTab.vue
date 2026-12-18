@@ -16,7 +16,7 @@ const props = defineProps<{
     match?: DrawnMatch | null;
 }>();
 
-const { match, load } = useDrawnMatch(() => props.match);
+const { match, loading, load } = useDrawnMatch(() => props.match);
 const revealed = ref(false);
 const seen = ref(false);
 const reducedMotion = usePreferredReducedMotion();
@@ -25,6 +25,7 @@ onMounted(async () => {
     const seen_ = await hasSeenReveal(
         props.group.code,
         props.group.draw_version,
+        props.token,
     );
 
     seen.value = seen_;
@@ -32,14 +33,22 @@ onMounted(async () => {
     if (seen_ || reducedMotion.value === 'reduce') {
         await load();
         revealed.value = true;
-        void markRevealSeen(props.group.code, props.group.draw_version);
+        void markRevealSeen(
+            props.group.code,
+            props.group.draw_version,
+            props.token,
+        );
     }
 });
 
 function onRevealed(): void {
     revealed.value = true;
     seen.value = true;
-    void markRevealSeen(props.group.code, props.group.draw_version);
+    void markRevealSeen(
+        props.group.code,
+        props.group.draw_version,
+        props.token,
+    );
 }
 
 /** "Esconder" so fecha na tela; o servidor nao guarda estado de abertura. */
@@ -53,12 +62,22 @@ function hide(): void {
         <template v-if="revealed && match">
             <MatchCard :name="match.name" :group="group" @hide="hide" />
             <MatchDetails :match="match" />
-            <GiftStatusGiver :token="token" :gift="match.gift" />
-            <ChatPanel :token="token" side="giver" :messages="match.messages" />
+            <GiftStatusGiver
+                :token="token"
+                :gift="match.gift"
+                :draw-version="group.draw_version"
+            />
+            <ChatPanel
+                :token="token"
+                side="giver"
+                :messages="match.messages"
+                :draw-version="group.draw_version"
+            />
         </template>
         <RevealStage
             v-else
             :ready="!!match"
+            :loading="loading"
             :instant="seen || reducedMotion === 'reduce'"
             @start="load"
             @revealed="onRevealed"

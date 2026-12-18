@@ -3,7 +3,11 @@ import ChatPanel from '@/components/chat/ChatPanel.vue';
 import GiftStatusReceiver from '@/components/participant/GiftStatusReceiver.vue';
 import type { Receiving } from '@/types';
 
-defineProps<{ token: string; receiving: Receiving }>();
+defineProps<{
+    token: string;
+    receiving: Receiving;
+    drawVersion: number;
+}>();
 </script>
 
 <template>
@@ -12,11 +16,16 @@ defineProps<{ token: string; receiving: Receiving }>();
             Alguém do grupo tirou você. Aqui você conversa com essa pessoa sem
             saber quem é.
         </p>
-        <GiftStatusReceiver :token="token" :gift="receiving.gift" />
+        <GiftStatusReceiver
+            :token="token"
+            :gift="receiving.gift"
+            :draw-version="drawVersion"
+        />
         <ChatPanel
             :token="token"
             side="receiver"
             :messages="receiving.messages"
+            :draw-version="drawVersion"
         />
     </div>
 </template>

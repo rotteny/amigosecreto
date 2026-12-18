@@ -7,14 +7,18 @@ import SubmitButton from '@/components/form/SubmitButton.vue';
 import { urls } from '@/lib/urls';
 import type { Gift } from '@/types';
 
-const props = defineProps<{ token: string; gift: Gift }>();
+const props = defineProps<{
+    token: string;
+    gift: Gift;
+    drawVersion: number;
+}>();
 const busy = ref(false);
 
 function confirmReceived(): void {
     busy.value = true;
     router.put(
         urls.received(props.token),
-        {},
+        { draw_version: props.drawVersion },
         {
             preserveScroll: true,
             onFinish: () => {
