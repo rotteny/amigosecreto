@@ -115,3 +115,25 @@ type Gift = { status: 'none' | 'bought' | 'shipped' | 'received'; tracking_code:
 - O organizador **não** digita os participantes: cada pessoa entra com o código e cria o próprio PIN. Se o organizador cadastrasse alguém, teria o link dela. No lugar do campo "Adicionar" do layout fica o convite (código, copiar, WhatsApp).
 - A revelação segue o layout: PIN, envelope, contagem 3-2-1 e nome. Com `prefers-reduced-motion`, ou ao rever, vai direto ao nome.
 - Fontes (Fraunces e Inter) servidas pelo próprio site, sem chamadas a terceiros nas páginas com token.
+
+## LGPD
+Princípio: pedir o mínimo, mostrar só a quem precisa, guardar pouco tempo e deixar a pessoa apagar sozinha.
+
+| Dado | Para quê | Quem vê | Proteção |
+|---|---|---|---|
+| Nome ou apelido | identificar no grupo | o grupo | cifrado; unicidade por HMAC (`name_key`), nunca em claro |
+| Desejos | escolher o presente | a pessoa e quem a tirou | cifrados |
+| Endereço e detalhes (opcionais) | enviar o presente | a pessoa e quem a tirou | cifrados |
+| Mensagens e rastreio | combinar a entrega | os dois lados | cifrados |
+| IP | limitar abuso | ninguém | só no rate limit, em hash com chave, pelo tempo da janela |
+
+- **Não coletamos** e-mail, telefone, CPF nem data de nascimento. Sem analytics, sem terceiros, só cookies necessários (sessão e CSRF).
+- **Informação:** `GET /privacidade` (página `Privacy`, prop `contact: string | null`, de `PRIVACY_CONTACT` no `.env`), com link no rodapé, ao entrar e junto do endereço. A tela de entrar informa o que é coletado, por quanto tempo, e pede apelido a quem preferir não usar o nome. Menor de idade participa com o responsável.
+- **Acesso e portabilidade:** `GET /p/{token}/meus-dados` baixa um JSON com os dados da própria pessoa. Só com o cofre aberto inclui as mensagens que ela enviou a quem tirou; nunca inclui dados de terceiros, nem o nome de quem ela tirou.
+- **Correção:** nome (antes do sorteio) por `PUT /p/{token}/nome`; desejos e entrega a qualquer momento.
+- **Eliminação:** `DELETE /p/{token}`. Antes do sorteio, sai do grupo e tudo é apagado. Depois do sorteio, apaga desejos, endereço, detalhes, rastreio e a conversa com quem a tirou (e, com o cofre aberto, o que ela escreveu a quem tirou); o nome fica até o expurgo, porque quem a tirou depende dele, e a tela avisa isso.
+- **Encerramento:** `DELETE /o/{adminToken}` apaga o grupo inteiro na hora.
+- **Retenção:** expurgo automático 30 dias após a troca. `PRAGMA secure_delete = ON` no SQLite, para o apagado não continuar no arquivo.
+- **Deploy:** backups precisam expirar no mesmo prazo, e o log de acesso não pode gravar URL com token.
+
+Nenhuma medida técnica garante conformidade sozinha: quem publica o sistema é o controlador e precisa informar um contato real.
