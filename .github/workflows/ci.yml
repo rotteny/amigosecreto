@@ -1,0 +1,131 @@
+name: ci
+
+# Repo publico: roda com `pull_request` (nunca `pull_request_target`) e sem
+# nenhum secret, entao PR de fork nao tem acesso a nada. Na `main` quem chama
+# este workflow e o deploy.yml (workflow_call), para nao rodar duas vezes.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint e tipos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # composer.lock exige PHP >= 8.4.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: intl, sodium, pdo_sqlite, mbstring
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Composer install
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Preparar .env (o larastan sobe o app)
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Pint (php)
+        run: composer lint:check
+
+      - name: PHPStan (larastan)
+        run: composer types:check
+
+      - name: Check do front (vp check)
+        run: npm run check
+
+      # As rotas tipadas (resources/js/routes, actions, wayfinder) sao geradas e ficam fora do git.
+      - name: Gerar rotas do Wayfinder
+        run: php artisan wayfinder:generate --with-form
+
+      - name: Tipos do front (vue-tsc)
+        run: npm run types:check
+
+  test:
+    name: Pest (PHP 8.4, SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: intl, sodium, pdo_sqlite, mbstring
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Composer install
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Preparar .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Os testes de feature renderizam paginas Inertia e precisam do manifest
+      # do Vite. Tambem prova que o build passa.
+      - name: Build do front
+        run: |
+          npm ci
+          npm run build
+
+      - name: Pest
+        run: php artisan test
+
+  audit:
+    name: Audit de dependencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Composer audit
+        run: composer audit --locked
+
+      - name: npm audit
+        run: npm audit
