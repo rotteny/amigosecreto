@@ -163,3 +163,8 @@
         }
     }
 }
+
+/* O aviso usa a fonte do site, não a do sistema. */
+html [data-sonner-toaster] {
+    font-family: var(--font-sans);
+}
