@@ -1,3 +1,6 @@
+import { clearSeen } from '@/lib/chatSeen';
+import { tokenFromUrl } from '@/lib/urls';
+
 export type SavedRole = 'organizer' | 'participant';
 
 export type SavedGroup = {
@@ -55,6 +58,7 @@ export function saveGroup(entry: Omit<SavedGroup, 'saved_at'>): void {
 }
 
 export function removeSavedGroup(path: string): void {
+    void clearSeen(tokenFromUrl(path));
     writeSavedGroups(readSavedGroups().filter((g) => g.path !== path));
 }
 
