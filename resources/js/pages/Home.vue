@@ -8,7 +8,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 </script>
 
 <template>
-    <Head title="Amigo Secreto" />
+    <Head title="Caixa Secreta" />
 
     <AppLayout>
         <div

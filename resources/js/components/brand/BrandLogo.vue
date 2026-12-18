@@ -13,7 +13,7 @@ import { urls } from '@/lib/urls';
         <span
             class="font-display text-[19px] font-semibold tracking-[-0.01em] sm:text-[22px]"
         >
-            Amigo Secreto
+            Caixa Secreta
         </span>
     </Link>
 </template>

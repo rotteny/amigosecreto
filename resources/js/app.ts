@@ -3,7 +3,7 @@ import { reloadOnAssetVersionChange } from '@/lib/assetVersionReload';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { initializeHttpErrorToast } from '@/lib/httpErrorToast';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Amigo Secreto';
+const appName = import.meta.env.VITE_APP_NAME || 'Caixa Secreta';
 
 void createInertiaApp({
     title: (title) =>

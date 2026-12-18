@@ -1,4 +1,4 @@
-# Amigo Secreto
+# Caixa Secreta
 
 Sorteio de amigo secreto em que o resultado é realmente secreto: nem quem organiza, nem quem copia o banco de dados descobre quem tirou quem. Projeto para o Desafio PHP PI.
 

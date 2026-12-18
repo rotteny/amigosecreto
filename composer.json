@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "rotteny/amigosecreto",
     "type": "project",
-    "description": "Amigo secreto em que o resultado é realmente secreto.",
+    "description": "Caixa Secreta: amigo secreto em que o resultado é realmente secreto.",
     "keywords": [
         "laravel",
         "amigo-secreto"

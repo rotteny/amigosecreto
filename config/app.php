@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Amigo Secreto'),
+    'name' => env('APP_NAME', 'Caixa Secreta'),
 
     /*
     |--------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 Documento autossuficiente: pode ser colado ou anexado em uma ferramenta de design. O contrato técnico (rotas e dados) está em [arquitetura.md](arquitetura.md).
 
 ## O produto
-Amigo Secreto é um site para sortear amigo secreto em que o resultado é realmente secreto: nem o organizador, nem quem copiar o banco de dados, descobre quem tirou quem. Foi feito para o Desafio PHP PI, e o principal critério de avaliação é a inovação.
+Caixa Secreta é um site para sortear amigo secreto em que o resultado é realmente secreto: nem o organizador, nem quem copiar o banco de dados, descobre quem tirou quem. Foi feito para o Desafio PHP PI, e o principal critério de avaliação é a inovação.
 
 Ninguém cria conta. Cada pessoa usa um link secreto.
 
