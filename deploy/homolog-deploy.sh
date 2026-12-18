@@ -28,7 +28,9 @@ target_sha() {
 receive_assets() {
   local archive=$1
   cat > "$archive"
-  tar -tzf "$archive" | grep -q '^build/manifest.json$' || die "assets sem build/manifest.json"
+  # grep -q fecharia o pipe cedo e o pipefail acusaria falha no tar: lista antes.
+  local listing; listing=$(tar -tzf "$archive")
+  grep -qx 'build/manifest.json' <<< "$listing" || die "assets sem build/manifest.json"
 }
 
 # Copia consistente (nao cp: o SQLite esta em WAL). Primeiro deploy: banco vazio, nada a copiar.
