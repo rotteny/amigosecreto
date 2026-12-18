@@ -91,8 +91,8 @@ test('revelar, conversar e marcar o presente não deixam o par na sessão nem no
     Cache::spy();
 
     revealMatch($ana->token);
-    $this->post("/p/{$ana->token}/mensagens", ['side' => 'giver', 'body' => 'Oi'])->assertRedirect();
-    $this->put("/p/{$ana->token}/presente", ['status' => 'bought'])->assertRedirect();
+    $this->post("/p/{$ana->token}/mensagens", ['draw_version' => 1, 'side' => 'giver', 'body' => 'Oi'])->assertRedirect();
+    $this->put("/p/{$ana->token}/presente", ['draw_version' => 1, 'status' => 'bought'])->assertRedirect();
 
     expect($receiver->messages()->count())->toBe(1)
         ->and(json_encode(session()->all()))->not->toContain($receiver->id)->not->toContain($receiver->name);

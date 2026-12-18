@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\GiftStatus;
+use App\Exceptions\DrawChanged;
 use App\Exceptions\GiftAlreadyReceived;
 use App\Exceptions\GroupNotDrawn;
 use App\Models\Group;
@@ -17,6 +18,7 @@ final readonly class UpdateGift
 
     /**
      * @throws GroupNotDrawn
+     * @throws DrawChanged
      * @throws GiftAlreadyReceived
      */
     public function handle(
@@ -24,8 +26,10 @@ final readonly class UpdateGift
         #[SensitiveParameter] string $token,
         GiftStatus $status,
         ?string $trackingCode,
+        int $drawVersion,
     ): void {
-        GroupTransaction::run($giver->group, function (Group $group) use ($giver, $token, $status, $trackingCode): void {
+        GroupTransaction::run($giver->group, function (Group $group) use ($giver, $token, $status, $trackingCode, $drawVersion): void {
+            $group->ensureDrawVersion($drawVersion);
             $group->ensureDrawn();
             $current = $group->participants()->findOrFail($giver->id);
             $receiver = $this->findMatch->handle($current, $token) ?? throw new GroupNotDrawn;

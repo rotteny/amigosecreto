@@ -10,6 +10,14 @@ use Illuminate\Validation\ValidationException;
 
 abstract class PageRequest extends FormRequest
 {
+    /** Versão do sorteio que a tela mostrava; ação de uma tela antiga é recusada. */
+    public const array DRAW_VERSION_RULES = ['required', 'integer', 'min:0'];
+
+    public function drawVersion(): int
+    {
+        return (int) $this->validated('draw_version');
+    }
+
     protected function prepareForValidation(): void
     {
         // Texto que não é UTF-8 passaria na validação e quebraria o JSON de todas as páginas do grupo.

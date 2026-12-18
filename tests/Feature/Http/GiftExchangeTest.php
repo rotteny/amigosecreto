@@ -17,8 +17,8 @@ beforeEach(function () {
 
 test('a mensagem de quem presenteia chega a quem foi tirado, sem autor nem horário', function () {
     $this->travelTo(today()->setTime(15, 42, 7));
-    $this->post("/p/{$this->ana->token}/mensagens", ['side' => 'giver', 'body' => 'Qual o seu tamanho?'])->assertRedirect();
-    $this->post("/p/{$this->receiverToken}/mensagens", ['side' => 'receiver', 'body' => 'M'])->assertRedirect();
+    $this->post("/p/{$this->ana->token}/mensagens", ['draw_version' => 1, 'side' => 'giver', 'body' => 'Qual o seu tamanho?'])->assertRedirect();
+    $this->post("/p/{$this->receiverToken}/mensagens", ['draw_version' => 1, 'side' => 'receiver', 'body' => 'M'])->assertRedirect();
 
     $row = (array) DB::table('messages')->first();
     expect(Message::query()->pluck('receiver_id')->unique()->all())->toBe([$this->receiver->id])
@@ -38,27 +38,59 @@ test('os ids das mensagens não mostram a ordem em que foram escritas', function
 });
 
 test('depois de confirmado o recebimento, quem presenteia não muda o status', function () {
-    $this->put("/p/{$this->ana->token}/presente", ['status' => 'shipped', 'tracking_code' => 'BR1'])->assertRedirect();
-    $this->put("/p/{$this->receiverToken}/recebido")->assertRedirect();
-    $this->put("/p/{$this->ana->token}/presente", ['status' => 'bought'])->assertRedirect();
+    $this->put("/p/{$this->ana->token}/presente", ['draw_version' => 1, 'status' => 'shipped', 'tracking_code' => 'BR1'])->assertRedirect();
+    $this->put("/p/{$this->receiverToken}/recebido", ['draw_version' => 1])->assertRedirect();
+    $this->put("/p/{$this->ana->token}/presente", ['draw_version' => 1, 'status' => 'bought'])->assertRedirect();
 
     expect($this->receiver->fresh()->gift_status->value)->toBe('received');
 });
 
 test('quem presenteia não pode marcar como recebido', function () {
-    $this->put("/p/{$this->ana->token}/presente", ['status' => 'received'])->assertSessionHasErrors('status');
+    $this->put("/p/{$this->ana->token}/presente", ['draw_version' => 1, 'status' => 'received'])->assertSessionHasErrors('status');
 });
 
 test('antes do sorteio não há conversa nem presente', function () {
     app(UndoDraw::class)->handle($this->created->group);
     $url = "/p/{$this->ana->token}";
 
-    $this->post("{$url}/mensagens", ['side' => 'receiver', 'body' => 'Oi'])->assertRedirect($url);
-    $this->post("{$url}/mensagens", ['side' => 'giver', 'body' => 'Oi'])->assertRedirect($url);
-    $this->put("{$url}/presente", ['status' => 'bought'])->assertRedirect($url);
-    $this->put("{$url}/recebido")->assertRedirect($url);
+    $this->post("{$url}/mensagens", ['draw_version' => 1, 'side' => 'receiver', 'body' => 'Oi'])->assertRedirect($url);
+    $this->post("{$url}/mensagens", ['draw_version' => 1, 'side' => 'giver', 'body' => 'Oi'])->assertRedirect($url);
+    $this->put("{$url}/presente", ['draw_version' => 1, 'status' => 'bought'])->assertRedirect($url);
+    $this->put("{$url}/recebido", ['draw_version' => 1])->assertRedirect($url);
 
     expect($this->get($url)->inertiaPage()['flash']['toast'])->toBe(['type' => 'error', 'message' => 'O sorteio ainda não foi feito.'])
         ->and(Message::query()->count())->toBe(0)
         ->and(Participant::query()->where('gift_status', '!=', 'none')->count())->toBe(0);
+});
+
+test('presente voltando para comprado limpa o rastreio', function () {
+    $this->put("/p/{$this->ana->token}/presente", ['draw_version' => 1, 'status' => 'shipped', 'tracking_code' => 'BR1'])->assertRedirect();
+    expect($this->receiver->fresh()->tracking_code)->toBe('BR1');
+
+    $this->put("/p/{$this->ana->token}/presente", ['draw_version' => 1, 'status' => 'bought', 'tracking_code' => 'BR1'])->assertRedirect();
+
+    expect($this->receiver->fresh())->gift_status->value->toBe('bought')->tracking_code->toBeNull();
+});
+
+test('ação de uma tela de antes de novo sorteio é recusada e nada é gravado', function () {
+    app(UndoDraw::class)->handle($this->created->group);
+    app(DrawGroup::class)->handle($this->created->group);
+    $url = "/p/{$this->ana->token}";
+
+    $this->post("{$url}/mensagens", ['draw_version' => 1, 'side' => 'giver', 'body' => 'Oi'])
+        ->assertRedirect($url)->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'O sorteio mudou. Atualize a página.']);
+    $this->post("{$url}/mensagens", ['draw_version' => 1, 'side' => 'receiver', 'body' => 'Oi'])->assertRedirect($url);
+    $this->put("{$url}/presente", ['draw_version' => 1, 'status' => 'bought'])->assertRedirect($url);
+    $this->put("{$url}/recebido", ['draw_version' => 1])->assertRedirect($url);
+
+    expect(Message::query()->count())->toBe(0)
+        ->and(Participant::query()->where('gift_status', '!=', 'none')->count())->toBe(0);
+});
+
+test('a versão do sorteio é obrigatória e inteira', function () {
+    $url = "/p/{$this->ana->token}";
+
+    $this->post("{$url}/mensagens", ['side' => 'giver', 'body' => 'Oi'])->assertSessionHasErrors('draw_version');
+    $this->put("{$url}/presente", ['status' => 'bought', 'draw_version' => 'x'])->assertSessionHasErrors('draw_version');
+    $this->put("{$url}/recebido")->assertSessionHasErrors('draw_version');
 });

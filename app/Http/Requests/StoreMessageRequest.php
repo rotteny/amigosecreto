@@ -11,6 +11,7 @@ class StoreMessageRequest extends PageRequest
     public function rules(): array
     {
         return [
+            'draw_version' => self::DRAW_VERSION_RULES,
             'side' => ['required', Rule::enum(MessageSide::class)],
             'body' => ['required', 'string', 'max:1000'],
         ];

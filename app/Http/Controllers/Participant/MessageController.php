@@ -12,7 +12,7 @@ class MessageController extends Controller
 {
     public function store(StoreMessageRequest $request, Participant $me, SendMessage $sendMessage): RedirectResponse
     {
-        $sendMessage->handle($me, $this->secretToken($request, 'token'), $request->side(), $request->validated('body'));
+        $sendMessage->handle($me, $this->secretToken($request, 'token'), $request->side(), $request->validated('body'), $request->drawVersion());
 
         return $this->done('Mensagem enviada.');
     }

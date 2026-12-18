@@ -58,8 +58,8 @@ test('cinco pessoas: criar, entrar, sortear, revelar, conversar e confirmar', fu
             ->and($match['wishes'][0]['links'])->toBe(['https://loja.example/1'])
             ->and($match['gift'])->toBe(['status' => 'none', 'tracking_code' => null]);
 
-        $this->post("{$urls[$name]}/mensagens", ['side' => 'giver', 'body' => "Oi, {$match['name']}"])->assertRedirect($urls[$name]);
-        $this->put("{$urls[$name]}/presente", ['status' => 'shipped', 'tracking_code' => 'BR1'])->assertRedirect($urls[$name]);
+        $this->post("{$urls[$name]}/mensagens", ['draw_version' => 1, 'side' => 'giver', 'body' => "Oi, {$match['name']}"])->assertRedirect($urls[$name]);
+        $this->put("{$urls[$name]}/presente", ['draw_version' => 1, 'status' => 'shipped', 'tracking_code' => 'BR1'])->assertRedirect($urls[$name]);
     }
     expect(array_unique($matches))->toHaveCount(5);
 
@@ -72,8 +72,8 @@ test('cinco pessoas: criar, entrar, sortear, revelar, conversar e confirmar', fu
             ->and($receiving['messages'][0]['side'])->toBe('giver')
             ->and($receiving['messages'][0]['body'])->toBe("Oi, {$name}");
 
-        $this->post("{$url}/mensagens", ['side' => 'receiver', 'body' => 'Obrigado'])->assertRedirect($url);
-        $this->put("{$url}/recebido")->assertRedirect($url);
+        $this->post("{$url}/mensagens", ['draw_version' => 1, 'side' => 'receiver', 'body' => 'Obrigado'])->assertRedirect($url);
+        $this->put("{$url}/recebido", ['draw_version' => 1])->assertRedirect($url);
         expect($this->get($url)->inertiaProps('receiving.gift.status'))->toBe('received');
     }
 

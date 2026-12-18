@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Domain\Draw\DrawPool;
 use App\Domain\Vault\SecretToken;
 use App\Enums\JoinBlock;
+use App\Exceptions\DrawChanged;
 use App\Exceptions\GroupAlreadyDrawn;
 use App\Exceptions\GroupNotDrawn;
 use App\Support\NameText;
@@ -146,6 +147,14 @@ class Group extends Model
     {
         if (! $this->isDrawn()) {
             throw new GroupNotDrawn;
+        }
+    }
+
+    /** @throws DrawChanged */
+    public function ensureDrawVersion(int $expected): void
+    {
+        if ($this->draw_version !== $expected) {
+            throw new DrawChanged;
         }
     }
 

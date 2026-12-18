@@ -11,6 +11,7 @@ class UpdateGiftRequest extends PageRequest
     public function rules(): array
     {
         return [
+            'draw_version' => self::DRAW_VERSION_RULES,
             'status' => ['required', Rule::enum(GiftStatus::class)->only([GiftStatus::Bought, GiftStatus::Shipped])],
             'tracking_code' => ['nullable', 'string', 'max:50'],
         ];
