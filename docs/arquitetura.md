@@ -36,7 +36,7 @@ Consequências:
 - Viabilidade é checada também ao editar exclusões, antes do sorteio.
 
 ## Dados
-- **groups**: `code` (6 caracteres sem ambíguos, único), `admin_token_hash`, `name`, `rules`, `gift_value_cents`, `join_deadline?`, `event_date`, `password_hash?`, `locked_at?`, `draw_version` (0 = não sorteado), `drawn_at?`
+- **groups**: `code` (6 caracteres sem ambíguos, único), `admin_token_hash`, `name`, `rules`, `gift_value_cents?`, `location?` (local da troca), `join_deadline?`, `event_date`, `password_hash?`, `locked_at?`, `draw_version` (0 = não sorteado), `drawn_at?`
 - **participants**: ULID, `group_id`, `name` (único no grupo, sem diferenciar maiúsculas), `token_hash`, `public_key`, `encrypted_secret_key`, `kdf_salt`, `sealed_match?`, `address?` e `delivery_notes?` (cast `encrypted`), `gift_status` (`none|bought|shipped|received`) e `tracking_code?` (cifrado): o presente que a pessoa vai **receber**
 - **exclusions**: `group_id`, `participant_a_id`, `participant_b_id` (par simétrico, único, ids ordenados)
 - **wishes**: `participant_id`, `title`, `description?`, `links` (JSON, até 5, só http/https)
@@ -57,11 +57,12 @@ Erros de ação via flash `toast: {type: 'success'|'error', message}`; validaç�
 
 | Rota | Página / ação |
 |---|---|
-| `GET /` | `Home` |
-| `GET /grupos/novo` · `POST /grupos` | `groups/Create` → redireciona para o link do organizador |
+| `GET /` | `Home`: apresentação e formulário de criar grupo (mesmo `POST /grupos`) |
+| `GET /meus-grupos` | `MyGroups`: links guardados só no navegador (`localStorage`); o servidor não recebe a lista |
+| `POST /grupos` | `name, rules?, gift_value_cents?, location?, join_deadline?, event_date, password?` → redireciona para o link do organizador |
 | `GET /entrar/{code?}` · `POST /entrar` | `groups/Join` (`code, name, password?, pin, pin_confirmation`) → redireciona para o link do participante |
 | `GET /o/{adminToken}` | `organizer/Show` |
-| `PATCH /o/{adminToken}` | editar `name, rules, gift_value_cents, join_deadline, event_date` |
+| `PATCH /o/{adminToken}` | editar `name, rules, gift_value_cents, location, join_deadline, event_date` |
 | `PUT /o/{adminToken}/senha` | `password` (null remove) |
 | `PUT /o/{adminToken}/trava` | `locked: bool` |
 | `DELETE /o/{adminToken}/participantes/{participant}` | remover |
@@ -77,7 +78,7 @@ Erros de ação via flash `toast: {type: 'success'|'error', message}`; validaç�
 
 ### Props
 ```ts
-type GroupSummary = { code: string; name: string; rules: string | null; gift_value_cents: number | null;
+type GroupSummary = { code: string; name: string; rules: string | null; gift_value_cents: number | null; location: string | null;
   join_deadline: string | null; event_date: string; has_password: boolean; locked: boolean;
   drawn: boolean; draw_version: number; participants_count: number }
 type Wish = { id: number; title: string; description: string | null; links: string[] }
@@ -99,3 +100,8 @@ type Gift = { status: 'none' | 'bought' | 'shipped' | 'received'; tracking_code:
   vault: { open: boolean; match: { name: string; wishes: Wish[]; address: string | null;
     delivery_notes: string | null; gift: Gift; messages: Message[] } | null } }
 ```
+
+## Decisões de interface
+- O organizador **não** digita os participantes: cada pessoa entra com o código e cria o próprio PIN. Se o organizador cadastrasse alguém, teria o link dela. No lugar do campo "Adicionar" do layout fica o convite (código, copiar, WhatsApp).
+- A revelação segue o layout: PIN, envelope, contagem 3-2-1 e nome. Com `prefers-reduced-motion`, ou ao rever, vai direto ao nome.
+- Fontes (Fraunces e Inter) servidas pelo próprio site, sem chamadas a terceiros nas páginas com token.
