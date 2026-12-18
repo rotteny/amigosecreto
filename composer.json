@@ -1,6 +1,6 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "rotteny/amigosecreto",
+    "name": "rotteny/caixasecreta",
     "type": "project",
     "description": "Caixa Secreta: amigo secreto em que o resultado é realmente secreto.",
     "keywords": [
