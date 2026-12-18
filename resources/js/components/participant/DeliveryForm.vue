@@ -35,8 +35,10 @@ function submit(): void {
                 class="flex items-start gap-2 text-sm leading-relaxed text-ink-muted"
             >
                 <Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                Só quem tirou você vê o endereço. Nem o organizador.
-                <PrivacyLink>Privacidade</PrivacyLink>.
+                <span
+                    >Só quem tirou você vê o endereço. Nem o organizador.
+                    <PrivacyLink>Privacidade</PrivacyLink>.</span
+                >
             </p>
         </div>
         <form class="flex flex-col gap-4" @submit.prevent="submit">

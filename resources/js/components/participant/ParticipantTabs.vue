@@ -11,14 +11,14 @@ const props = defineProps<{ token: string; page: ParticipantPageProps }>();
 const tab = ref('giver');
 
 const base =
-    'min-h-11 flex-1 whitespace-nowrap rounded-full border-2 border-transparent px-2 text-[13px] sm:px-3 sm:text-sm font-semibold text-ink-muted transition-colors hover:bg-cream';
+    'min-h-11 flex-1 whitespace-nowrap rounded-full border-2 border-transparent px-1 text-[13px] sm:px-3 sm:text-sm font-semibold text-ink-muted transition-colors hover:bg-cream';
 </script>
 
 <template>
     <TabsRoot v-model="tab" class="flex flex-col gap-6">
         <TabsList
             aria-label="Áreas"
-            class="flex gap-1 rounded-full border border-line-soft bg-white p-1"
+            class="flex gap-0.5 rounded-full border border-line-soft bg-white p-1 sm:gap-1"
         >
             <TabsTrigger
                 value="giver"

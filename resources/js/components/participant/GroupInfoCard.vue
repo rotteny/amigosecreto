@@ -10,6 +10,11 @@ const props = defineProps<{
     exclusions?: { a: string; b: string }[];
 }>();
 
+const exclusionsText = computed(() =>
+    (props.exclusions ?? [])
+        .map((item) => `${item.a} e ${item.b} não se tiram`)
+        .join('; '),
+);
 const countdown = computed(() => countdownLabel(props.group.event_date));
 </script>
 
@@ -60,11 +65,7 @@ const countdown = computed(() => countdownLabel(props.group.event_date));
             class="flex flex-col gap-1.5 text-[13px] text-ink-subtle"
         >
             <p v-if="exclusions?.length">
-                Restrições do grupo:
-                <template v-for="(item, i) in exclusions" :key="i">
-                    {{ i > 0 ? '; ' : '' }}{{ item.a }} e {{ item.b }} não se
-                    tiram </template
-                >.
+                Restrições do grupo: {{ exclusionsText }}.
             </p>
             <p v-if="group.draw_version > 0">
                 {{
