@@ -52,7 +52,7 @@ Expurgo: comando agendado apaga grupo e tudo ligado a ele 30 dias após `event_d
 - Remover participante e editar exclusões, só antes do sorteio. Depois, o caminho é "Desfazer sorteio" (volta a `drawn_at = null`, apaga envelopes, mensagens e status; `draw_version` **não** volta, para mostrar quantas vezes houve sorteio; o grupo segue trancado até o organizador destrancar), mudar e sortear de novo.
 - O organizador vê nomes, tamanho da lista de desejos (contagem) e se há endereço (sim/não). Não vê endereço, desejos nem mensagens.
 - Desejos, endereço e detalhes só aparecem para a própria pessoa e para quem a tirou.
-- Rate limit por minuto: entrada 30 por IP; senha de grupo errada, 10 por hora por rede em cada grupo (3 quando o grupo soma 30 erros em 24 h); consulta de código 60 por IP; criação 5 por IP; mensagens 20 por IP; demais ações dos links 120 por IP.
+- Rate limit por minuto: entrada 30 por IP; senha de grupo errada, 10 por hora por rede em cada grupo (3 quando o grupo soma 30 erros em 24 h); consulta de código 60 por IP; criação 5 por IP; mensagens 20 por IP; demais acessos aos links 600 por IP (a tela se atualiza a cada 15 s, e a turma pode estar no mesmo wi-fi).
 - Confirmar o recebimento vale em qualquer status (presente entregue em mãos); depois disso, quem presenteia não altera mais o status.
 
 ## HTTP e páginas Inertia

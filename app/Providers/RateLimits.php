@@ -19,7 +19,8 @@ final class RateLimits
         self::perIp('create-group', 5);
         self::perIp('lookup', 60);
         self::perIp('messages', 20);
-        self::perIp('links', 120);
+        // A tela do participante se atualiza a cada 15 s: uma turma inteira no mesmo wi-fi soma na mesma conta.
+        self::perIp('links', 600);
         self::perIp('join', 30);
     }
 

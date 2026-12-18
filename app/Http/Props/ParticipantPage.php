@@ -20,14 +20,15 @@ final readonly class ParticipantPage
     {
         $group = $me->group;
 
+        // Closures: a atualização automática pede só parte das props, e o resto não é calculado.
         return [
             'group' => GroupSummary::of($group),
             'personal_url' => route('participant.show', $token),
             'just_joined' => $justJoined,
-            'me' => $this->profile($me),
-            'participants' => $group->participantsByName()->pluck('name')->all(),
-            'exclusions' => $this->exclusions($group),
-            'receiving' => $group->isDrawn() ? $this->exchange($me) : null,
+            'me' => fn (): array => $this->profile($me),
+            'participants' => fn (): array => $group->participantsByName()->pluck('name')->all(),
+            'exclusions' => fn (): array => $this->exclusions($group),
+            'receiving' => fn (): ?array => $group->isDrawn() ? $this->exchange($me) : null,
             // Só vai quando a tela pede: a carga inicial não pode estragar a revelação.
             'match' => Inertia::optional(fn (): ?array => $this->match($me, $token)),
         ];
