@@ -1,0 +1,109 @@
+name: deploy
+
+# Deploy do Caixa Secreta em homologacao: https://caixasecreta.homolog.gorilash.com.br
+# Gatilho: SO push na main (nada de pull_request nem pull_request_target: o repo
+# e publico e o secret nunca chega a codigo de fork).
+#
+# Fluxo: CI verde -> build dos assets (job SEM secret) -> job de deploy (unico
+# com a chave) envia public/build por SSH. A chave so executa
+# /home/gorillas/bin/caixasecreta-deploy no servidor (authorized_keys com
+# `restrict,command=`): backup do SQLite, git reset no SHA, composer, migrate,
+# optimize e restart do scheduler. Script de referencia: deploy/homolog-deploy.sh.
+# Secret necessario: HOMOLOG_SSH_KEY.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um deploy por vez; o seguinte espera em vez de cancelar o que esta rodando.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  HOMOLOG_HOST: 45.178.177.3
+  HOMOLOG_USER: gorillas
+  # Chave publica do host (nao e segredo): o ssh recusa se mudar. Conferida com
+  # ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub = SHA256:Fm/+Q90rLekPYs26FALHi4vF3EMmnxIKJtYRiK59mK0
+  HOMOLOG_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEeqfSWgWw+0XQ970HrnmUvlxrKU7BIEwOJt/SSax0VR
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build dos assets
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # O plugin do Vite (wayfinder) chama `php artisan wayfinder:generate` no
+      # build: precisa de PHP, vendor/ e um .env com APP_KEY (so de build).
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: intl, sodium, pdo_sqlite, mbstring
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer install e .env de build
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assets
+          path: public/build
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    name: Deploy em homologacao
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: assets
+          path: public/build
+
+      # stdin = tar dos assets; o argumento (SHA) chega ao script como
+      # SSH_ORIGINAL_COMMAND. O script prova que terminou com DEPLOY_CAIXASECRETA_OK.
+      - name: Enviar e publicar
+        env:
+          HOMOLOG_SSH_KEY: ${{ secrets.HOMOLOG_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$HOMOLOG_SSH_KEY" > ~/.ssh/deploy_key)
+          echo "$HOMOLOG_HOST $HOMOLOG_HOST_KEY" > ~/.ssh/known_hosts
+          tar -czf - -C public build \
+            | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+                  -o UserKnownHostsFile=~/.ssh/known_hosts -o ServerAliveInterval=30 \
+                  "$HOMOLOG_USER@$HOMOLOG_HOST" "$GITHUB_SHA" \
+            | tee /tmp/deploy.log
+          grep -q "DEPLOY_CAIXASECRETA_OK $GITHUB_SHA" /tmp/deploy.log
+
+      - name: Conferir pela internet
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://caixasecreta.homolog.gorilash.com.br/up
