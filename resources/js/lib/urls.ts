@@ -1,6 +1,6 @@
 /**
  * URLs do contrato (docs/arquitetura.md, tabela HTTP), centralizadas aqui.
- * Quando o backend publicar as rotas, so este arquivo precisa mudar.
+ * Se uma rota mudar, so este arquivo precisa mudar.
  */
 const enc = encodeURIComponent;
 

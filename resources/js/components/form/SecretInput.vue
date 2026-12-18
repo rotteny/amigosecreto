@@ -9,8 +9,6 @@ defineProps<{
     id: string;
     invalid?: boolean;
     describedBy?: string;
-    /** Mascara por CSS em vez de type=password, para o navegador nao oferecer senha salva. */
-    maskWithCss?: boolean;
 }>();
 
 const model = defineModel<string>({ default: '' });
@@ -22,14 +20,8 @@ const visible = ref(false);
         <input
             :id="id"
             v-model="model"
-            :type="maskWithCss || visible ? 'text' : 'password'"
-            :class="[
-                inputBase,
-                'pr-12',
-                maskWithCss && !visible
-                    ? '[-webkit-text-security:disc] [text-security:disc]'
-                    : '',
-            ]"
+            :type="visible ? 'text' : 'password'"
+            :class="[inputBase, 'pr-12']"
             :aria-invalid="invalid"
             :aria-describedby="describedBy"
             v-bind="$attrs"

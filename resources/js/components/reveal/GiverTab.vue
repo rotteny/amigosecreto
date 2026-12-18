@@ -46,11 +46,6 @@ function onRevealed(): void {
 function hide(): void {
     revealed.value = false;
 }
-
-async function revealAgain(): Promise<void> {
-    await load();
-    revealed.value = true;
-}
 </script>
 
 <template>

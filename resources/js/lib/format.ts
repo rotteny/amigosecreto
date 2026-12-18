@@ -35,15 +35,6 @@ export function formatShortDate(iso: string): string {
         : iso;
 }
 
-/** "2026-12-23" -> "23/12/2026". */
-export function formatFullDate(iso: string): string {
-    const p = parseIso(iso);
-
-    return p
-        ? `${String(p.d).padStart(2, '0')}/${String(p.m).padStart(2, '0')}/${p.y}`
-        : iso;
-}
-
 /** Centavos -> "R$ 80,00". */
 export function formatMoney(cents: number | null): string {
     if (cents === null) {
@@ -88,21 +79,6 @@ export function formatDay(iso: string): string {
     const p = parseIso(iso);
 
     return p ? formatShortDate(iso) : '';
-}
-
-export function formatTime(iso: string): string {
-    const date = new Date(iso);
-
-    if (Number.isNaN(date.getTime())) {
-        return '';
-    }
-
-    return new Intl.DateTimeFormat('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-    }).format(date);
 }
 
 export function initialOf(name: string): string {

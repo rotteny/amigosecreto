@@ -69,7 +69,7 @@ export type Exclusion = { id: number; a: PersonRef; b: PersonRef };
 export type Feasibility = {
     feasible: boolean;
     blocked_names: string[];
-    /** Pessoas com um unico destino possivel (sorteio previsivel). Opcional ate o backend publicar. */
+    /** Pessoas com um unico destino possivel (sorteio previsivel). */
     forced_names?: string[];
 };
 
@@ -107,7 +107,7 @@ export type ParticipantPageProps = {
     just_joined: boolean;
     me: MyProfile;
     participants: string[];
-    /** Restricoes do grupo, para transparencia. Opcional ate o backend publicar. */
+    /** Restricoes do grupo, para transparencia. */
     exclusions?: { a: string; b: string }[];
     receiving: Receiving | null;
     /** Opcional do Inertia: nao vem na carga inicial; buscar com router.reload({ only: ['match'] }). */
