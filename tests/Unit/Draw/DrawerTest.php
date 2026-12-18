@@ -214,3 +214,19 @@ test('a checagem reconhece grupo viável e grupo pequeno', function () {
         ->and($small->feasible)->toBeFalse()
         ->and($small->blockedNames)->toBe([]);
 });
+
+test('com 4 pessoas os 9 desarranjos saem com frequência parecida', function () {
+    $pool = DrawPool::make(people(4), []);
+    $drawer = new Drawer(randomizer: new Randomizer(new Mt19937(4)));
+    $draws = 9000;
+    $counts = [];
+
+    for ($round = 0; $round < $draws; $round++) {
+        $key = json_encode($drawer->draw($pool));
+        $counts[$key] = ($counts[$key] ?? 0) + 1;
+    }
+
+    expect($counts)->toHaveCount(9)
+        ->and(min($counts))->toBeGreaterThan(800)
+        ->and(max($counts))->toBeLessThan(1200);
+});
