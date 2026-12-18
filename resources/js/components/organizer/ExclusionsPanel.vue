@@ -41,7 +41,7 @@ defineEmits<{ add: []; remove: [exclusion: Exclusion] }>();
             <li
                 v-for="item in exclusions"
                 :key="item.id"
-                class="inline-flex items-center gap-2.5 rounded-full border border-line-soft bg-cream py-1 pr-1 pl-4 text-sm"
+                class="inline-flex min-h-9 items-center gap-2.5 rounded-full border border-line-soft bg-cream py-1 pr-4 pl-4 text-sm has-[button]:pr-1"
             >
                 {{ item.a.name }}
                 <Ban class="size-4 shrink-0 text-brand" aria-hidden="true" />
