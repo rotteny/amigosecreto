@@ -28,16 +28,27 @@ target_sha() {
 receive_assets() {
   local archive=$1
   cat > "$archive"
-  tar -tzf "$archive" | grep -q '^build/manifest.json$' || die "assets sem build/manifest.json"
+  # grep -q fecharia o pipe cedo e o pipefail acusaria falha no tar: lista antes.
+  local listing; listing=$(tar -tzf "$archive")
+  grep -qx 'build/manifest.json' <<< "$listing" || die "assets sem build/manifest.json"
 }
 
-# Copia consistente (nao cp: o SQLite esta em WAL). Primeiro deploy: banco vazio, nada a copiar.
+# Copia consistente (nao cp: o SQLite esta em WAL). O host nao tem sqlite3: o
+# .backup roda no workspace (como laradock, dono do banco) numa copia temporaria
+# ao lado do banco, e daqui ela vai para o diretorio de backup. Primeiro deploy:
+# banco vazio, nada a copiar.
 backup_database() {
   if [[ ! -s $DB_FILE ]]; then log "banco ainda vazio: sem backup"; return; fi
-  local dest="$BACKUP_DIR/caixasecreta_$(date +%F_%H%M%S).sqlite"
-  if ! sqlite3 "$DB_FILE" ".backup '$dest'" || [[ $(sqlite3 "$dest" 'PRAGMA integrity_check;') != ok ]]; then
-    rm -f "$dest"; die "backup falhou: deploy abortado"
+  local tmp_name=backup-tmp.sqlite tmp_dir dest
+  tmp_dir=$(dirname "$DB_FILE")
+  dest="$BACKUP_DIR/caixasecreta_$(date +%F_%H%M%S).sqlite"
+  cd "$LARADOCK_DIR"
+  if ! docker compose exec -T -u laradock -w /var/www/caixasecreta-data workspace bash -c \
+      "rm -f $tmp_name && sqlite3 database.sqlite \".backup '$tmp_name'\" && [ \"\$(sqlite3 $tmp_name 'PRAGMA integrity_check;')\" = ok ]" < /dev/null \
+    || ! cp "$tmp_dir/$tmp_name" "$dest"; then
+    rm -f "$dest" "$tmp_dir/$tmp_name"; die "backup falhou: deploy abortado"
   fi
+  rm -f "$tmp_dir/$tmp_name"
   chmod 600 "$dest"
   find "$BACKUP_DIR" -name 'caixasecreta_*.sqlite' -mtime +"$BACKUP_RETENTION_DAYS" -delete
   log "backup: $dest"
@@ -84,7 +95,7 @@ main() {
   local sha archive
   sha=$(target_sha "$@")
   exec 9> "$LOCK_FILE"; flock -n 9 || die "outro deploy em andamento"
-  archive=$(mktemp); trap 'rm -f "$archive"' EXIT
+  archive=$(mktemp); trap "rm -f '$archive'" EXIT
 
   receive_assets "$archive"
   backup_database
