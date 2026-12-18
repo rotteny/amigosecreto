@@ -16,6 +16,8 @@ const props = defineProps<{ token: string; wish: Wish | null }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const form = useForm({ title: '', description: '', links: [] as string[] });
+/** Posicao original de cada link enviado (os vazios saem antes do envio). */
+let sentLinkPositions: number[] = [];
 const editing = computed(() => props.wish !== null);
 
 watch(open, (value) => {
@@ -39,11 +41,19 @@ function submit(): void {
         },
     };
 
-    form.transform((d) => ({
-        title: d.title.trim(),
-        description: d.description.trim() || null,
-        links: d.links.map((l) => l.trim()).filter(Boolean),
-    }));
+    form.transform((d) => {
+        const sent = d.links
+            .map((link, position) => ({ url: link.trim(), position }))
+            .filter((link) => link.url !== '');
+
+        sentLinkPositions = sent.map((link) => link.position);
+
+        return {
+            title: d.title.trim(),
+            description: d.description.trim() || null,
+            links: sent.map((link) => link.url),
+        };
+    });
 
     if (props.wish) {
         form.patch(urls.wish(props.token, props.wish.id), options);
@@ -53,7 +63,10 @@ function submit(): void {
 }
 
 function linkError(index: number): string | undefined {
-    return (form.errors as Record<string, string>)[`links.${index}`];
+    const errors = form.errors as Record<string, string>;
+    const sentIndex = sentLinkPositions.indexOf(index);
+
+    return sentIndex === -1 ? undefined : errors[`links.${sentIndex}`];
 }
 </script>
 
