@@ -137,3 +137,12 @@ Princípio: pedir o mínimo, mostrar só a quem precisa, guardar pouco tempo e d
 - **Deploy:** backups precisam expirar no mesmo prazo, e o log de acesso não pode gravar URL com token.
 
 Nenhuma medida técnica garante conformidade sozinha: quem publica o sistema é o controlador e precisa informar um contato real.
+
+## Endurecimento após a revisão de segurança
+- `messages.created_at` guarda só a data (a ordem vem do id): horário exato + log de acesso permitiria ligar as duas pontas. O chat mostra o dia.
+- **Par forçado:** o sorteio é recusado se alguma pessoa só tiver um destino possível. `feasibility` ganha `forced_names: string[]`, e `feasible` só é verdadeiro sem travados nem forçados.
+- **Transparência:** `participant/Show` ganha `exclusions: { a: string; b: string }[]`. Com `group.draw_version`, cada pessoa vê as restrições e quantas vezes o sorteio foi feito.
+- Cofre: abrir e fechar destroem a sessão anterior; sessões vencidas são apagadas por tarefa agendada.
+- Limites: até 100 pessoas por grupo, 30 desejos por pessoa, 20 aberturas de cofre por participante a cada 15 min; IPv6 contado por /64; senha de grupo com 8 caracteres ou mais, com contagem de erros por código em janela longa sem barrar quem acerta; PIN recusa sequências e repetições (`123456`, `000000`).
+- Produção: `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, HSTS, proxies confiáveis explícitos, `/p/` e `/o/` fora do log de acesso, sessões fora dos backups.
+- Inevitável sem identidade: o organizador pode remover alguém e entrar com o mesmo nome, ou refazer o sorteio. A transparência acima ajuda o grupo a perceber.
