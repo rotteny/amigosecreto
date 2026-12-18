@@ -17,6 +17,7 @@ const busy = ref(false);
 function remove(): void {
     busy.value = true;
     router.delete(urls.participantDelete(props.token), {
+        preserveState: false,
         onSuccess: () => removeSavedGroup(pathFromUrl(props.personalUrl)),
         onFinish: () => {
             busy.value = false;
