@@ -2,15 +2,15 @@
 
 return [
 
-    /*
-    | Argon2id que protege a chave privada de cada participante. Os valores são
-    | gravados junto do cofre: mudar aqui só afeta quem entrar depois.
-    */
-    'kdf' => [
-        'opslimit' => (int) env('VAULT_KDF_OPSLIMIT', SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE),
-        'memlimit' => (int) env('VAULT_KDF_MEMLIMIT', SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE),
-    ],
+    // Contato de privacidade mostrado em /privacidade. Obrigatório em produção (LGPD).
+    'privacy_contact' => env('PRIVACY_CONTACT') ?: null,
 
-    'purge_after_days' => 30,
+    'retention' => [
+        // Dias depois da troca.
+        'delivery_data_days' => 10,
+        'group_days' => 30,
+        // Teto desde a criação, mesmo que a data da troca mude.
+        'group_max_months' => 13,
+    ],
 
 ];
