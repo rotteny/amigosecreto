@@ -20,6 +20,12 @@ const { isNewOnDevice } = useRememberGroup(
 );
 
 const showLinkDialog = ref(props.just_joined);
+const unreadTotal = ref(0);
+const pageTitle = computed(() =>
+    unreadTotal.value > 0
+        ? `(${unreadTotal.value}) ${props.group.name}`
+        : props.group.name,
+);
 
 watch(isNewOnDevice, (value) => {
     if (value) {
@@ -29,7 +35,7 @@ watch(isNewOnDevice, (value) => {
 </script>
 
 <template>
-    <Head :title="group.name" />
+    <Head :title="pageTitle" />
 
     <AppLayout :user-name="me.name">
         <div
@@ -49,7 +55,12 @@ watch(isNewOnDevice, (value) => {
             </header>
 
             <template v-if="group.drawn">
-                <ParticipantTabs :token="token" :page="$props" />
+                <ParticipantTabs
+                    :key="group.draw_version"
+                    :token="token"
+                    :page="$props"
+                    @unread="unreadTotal = $event"
+                />
             </template>
             <template v-else>
                 <WaitingDraw />

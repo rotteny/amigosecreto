@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { MessageCircle, Send } from '@lucide/vue';
-import { computed, nextTick, useId, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue';
+import ChatMessageList from '@/components/chat/ChatMessageList.vue';
 import { chatThemes } from '@/components/chat/chatThemes';
 import SubmitButton from '@/components/form/SubmitButton.vue';
 import { reloadMatch } from '@/composables/useDrawnMatch';
-import { formatDay } from '@/lib/format';
+import { useElementVisible } from '@/composables/useElementVisible';
 import { urls } from '@/lib/urls';
 import type { Message, MessageSide } from '@/types';
 
@@ -15,10 +16,11 @@ const props = defineProps<{
     messages: Message[];
     drawVersion: number;
 }>();
+const emit = defineEmits<{ 'visible-change': [visible: boolean] }>();
 
 const theme = computed(() => chatThemes[props.side]);
 const fieldId = useId();
-const list = useTemplateRef<HTMLElement>('list');
+const messageList = useTemplateRef('messageList');
 const form = useForm({ side: props.side, body: '' });
 
 function send(): void {
@@ -38,19 +40,19 @@ function send(): void {
     );
 }
 
-watch(
-    () => props.messages.length,
-    async () => {
-        await nextTick();
-        list.value?.scrollTo({ top: list.value.scrollHeight });
-    },
-);
+/** O que importa e a lista de mensagens estar na area visivel, nao o painel todo. */
+const visible = useElementVisible(messageList);
+
+watch(visible, (value) => emit('visible-change', value), { immediate: true });
+onBeforeUnmount(() => emit('visible-change', false));
 </script>
 
 <template>
     <section
+        :id="`chat-${side}`"
+        tabindex="-1"
         :aria-labelledby="`${fieldId}-t`"
-        class="flex flex-col gap-4 rounded-panel border-2 p-4 sm:p-5"
+        class="flex flex-col gap-4 rounded-panel border-2 p-4 outline-offset-4 sm:p-5"
         :class="theme.frame"
     >
         <header class="flex flex-col gap-1.5">
@@ -67,37 +69,12 @@ watch(
             <p class="text-[13px] text-ink-muted">{{ theme.subtitle }}</p>
         </header>
 
-        <p v-if="!messages.length" class="text-sm text-ink-muted">
-            {{ theme.empty }}
-        </p>
-        <ul
-            v-else
-            ref="list"
-            class="m-0 flex max-h-80 list-none flex-col gap-2 overflow-y-auto p-0"
-            aria-live="polite"
-        >
-            <li
-                v-for="message in messages"
-                :key="message.id"
-                class="flex max-w-[85%] flex-col gap-0.5"
-                :class="
-                    message.side === side
-                        ? 'items-end self-end'
-                        : 'items-start self-start'
-                "
-            >
-                <p
-                    class="rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-line"
-                    :class="message.side === side ? theme.mine : theme.theirs"
-                >
-                    {{ message.body }}
-                </p>
-                <span class="text-[11px] text-ink-subtle">
-                    {{ message.side === side ? 'Você' : 'A outra pessoa' }} ·
-                    {{ formatDay(message.created_at) }}
-                </span>
-            </li>
-        </ul>
+        <ChatMessageList
+            ref="messageList"
+            :messages="messages"
+            :side="side"
+            :theme="theme"
+        />
 
         <form class="flex flex-col gap-2" @submit.prevent="send">
             <label

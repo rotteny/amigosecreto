@@ -112,6 +112,7 @@ type Gift = { status: 'none' | 'bought' | 'shipped' | 'received'; tracking_code:
 ## Decisões de interface
 - O organizador **não** digita os participantes: cada pessoa entra com o código. Se o organizador cadastrasse alguém, teria o link dela. No lugar do campo "Adicionar" do layout fica o convite (código, copiar, WhatsApp).
 - A revelação segue o layout: envelope, contagem 3-2-1 e nome. O nome só é pedido ao servidor no clique (prop opcional `match`), nunca na carga inicial. Com `prefers-reduced-motion`, ou ao rever, vai direto ao nome.
+- Avisos do chat: depois do sorteio a tela refaz sozinha, a cada ~15 s e só com a aba visível, `receiving` (e `match` se já revelou) por um `fetch` parcial silencioso (falha, 429 ou 404 são ignorados), com contador na aba, toast sem nome e título `(n)`; "lida" fica só no `localStorage` (`lib/chatSeen.ts`: hash do token + `draw_version` → id da última mensagem vista) e nunca vai ao servidor.
 - Fontes (Fraunces e Inter) servidas pelo próprio site, sem chamadas a terceiros nas páginas com token.
 
 ## LGPD

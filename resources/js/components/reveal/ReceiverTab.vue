@@ -8,6 +8,7 @@ defineProps<{
     receiving: Receiving;
     drawVersion: number;
 }>();
+const emit = defineEmits<{ 'visible-change': [visible: boolean] }>();
 </script>
 
 <template>
@@ -26,6 +27,7 @@ defineProps<{
             side="receiver"
             :messages="receiving.messages"
             :draw-version="drawVersion"
+            @visible-change="emit('visible-change', $event)"
         />
     </div>
 </template>

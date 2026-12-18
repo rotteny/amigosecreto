@@ -6,18 +6,23 @@ import GiftStatusGiver from '@/components/participant/GiftStatusGiver.vue';
 import MatchCard from '@/components/reveal/MatchCard.vue';
 import MatchDetails from '@/components/reveal/MatchDetails.vue';
 import RevealStage from '@/components/reveal/RevealStage.vue';
-import { useDrawnMatch } from '@/composables/useDrawnMatch';
 import { hasSeenReveal, markRevealSeen } from '@/lib/revealSeen';
 import type { DrawnMatch, GroupSummary } from '@/types';
 
 const props = defineProps<{
     token: string;
     group: GroupSummary;
-    match?: DrawnMatch | null;
+    match: DrawnMatch | null;
+    loading: boolean;
+    /** Pede o `match` ao servidor; vem do pai, que tambem o mantem atualizado. */
+    load: () => Promise<void>;
+}>();
+const emit = defineEmits<{
+    'visible-change': [visible: boolean];
 }>();
 
-const { match, loading, load } = useDrawnMatch(() => props.match);
-const revealed = ref(false);
+/** Fica no pai: a atualizacao automatica so busca `match` depois de revelado. */
+const revealed = defineModel<boolean>('revealed', { default: false });
 const seen = ref(false);
 const reducedMotion = usePreferredReducedMotion();
 
@@ -30,8 +35,12 @@ onMounted(async () => {
 
     seen.value = seen_;
 
+    if (revealed.value) {
+        return;
+    }
+
     if (seen_ || reducedMotion.value === 'reduce') {
-        await load();
+        await props.load();
         revealed.value = true;
         void markRevealSeen(
             props.group.code,
@@ -72,6 +81,7 @@ function hide(): void {
                 side="giver"
                 :messages="match.messages"
                 :draw-version="group.draw_version"
+                @visible-change="emit('visible-change', $event)"
             />
         </template>
         <RevealStage
