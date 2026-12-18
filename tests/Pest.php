@@ -13,6 +13,7 @@ use App\Actions\GroupDetails;
 use App\Actions\JoinedParticipant;
 use App\Actions\JoinGroup;
 use App\Models\Group;
+use Illuminate\Testing\TestResponse;
 
 const TEST_PIN = '123456';
 
@@ -31,4 +32,21 @@ function joinMany(Group $group, string ...$names): array
         fn (string $name): JoinedParticipant => app(JoinGroup::class)->handle($group->code, $name, TEST_PIN),
         $names,
     ));
+}
+
+/** @return array<string, mixed> props da página do organizador */
+function organizerProps(CreatedGroup $created): array
+{
+    return test()->get("/o/{$created->adminToken}")->assertOk()->inertiaProps();
+}
+
+/** @return array<string, mixed> props da página do participante */
+function participantProps(JoinedParticipant $joined): array
+{
+    return test()->get("/p/{$joined->token}")->assertOk()->inertiaProps();
+}
+
+function openVaultOf(JoinedParticipant $joined, string $pin = TEST_PIN): TestResponse
+{
+    return test()->post("/p/{$joined->token}/cofre", ['pin' => $pin]);
 }
