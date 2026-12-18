@@ -86,7 +86,7 @@ main() {
   local sha archive
   sha=$(target_sha "$@")
   exec 9> "$LOCK_FILE"; flock -n 9 || die "outro deploy em andamento"
-  archive=$(mktemp); trap 'rm -f "$archive"' EXIT
+  archive=$(mktemp); trap "rm -f '$archive'" EXIT
 
   receive_assets "$archive"
   backup_database
