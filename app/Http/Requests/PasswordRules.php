@@ -8,6 +8,6 @@ final class PasswordRules
     /** @return list<string> */
     public static function optional(): array
     {
-        return ['nullable', 'string', 'min:4', 'max:72', 'not_regex:/\x00/'];
+        return ['nullable', 'string', 'min:8', 'max:72', 'not_regex:/\x00/'];
     }
 }

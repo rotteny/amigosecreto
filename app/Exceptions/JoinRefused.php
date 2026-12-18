@@ -16,11 +16,6 @@ final class JoinRefused extends RuleViolation
         return new self($block->message(), 'code');
     }
 
-    public static function wrongPassword(): self
-    {
-        return new self('Senha do grupo incorreta.', 'password');
-    }
-
     public static function nameTaken(): self
     {
         return new self('Já existe alguém com este nome no grupo.', 'name');

@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\JoinedParticipant;
 use App\Actions\JoinGroup;
 use App\Http\Props\JoinPage;
 use App\Http\Requests\JoinGroupRequest;
 use App\Models\Group;
+use App\Support\ClientSource;
+use App\Support\GroupCode;
+use App\Support\PasswordAttempts;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,13 +26,16 @@ class JoinController extends Controller
         return Inertia::render('groups/Join', JoinPage::of($code, $group));
     }
 
-    public function store(JoinGroupRequest $request, JoinGroup $joinGroup): RedirectResponse
+    public function store(JoinGroupRequest $request, JoinGroup $joinGroup, PasswordAttempts $attempts): RedirectResponse
     {
-        $joined = $joinGroup->handle(
-            $request->validated('code'),
-            $request->validated('name'),
-            $request->validated('pin'),
-            $request->validated('password'),
+        $joined = $attempts->guard(
+            (string) GroupCode::fromInput($request->validated('code')),
+            ClientSource::of($request),
+            fn (): JoinedParticipant => $joinGroup->handle(
+                $request->validated('code'),
+                $request->validated('name'),
+                $request->validated('password'),
+            ),
         );
 
         return redirect()->route('participant.show', $joined->token)

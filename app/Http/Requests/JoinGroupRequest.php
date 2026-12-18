@@ -9,9 +9,8 @@ class JoinGroupRequest extends PageRequest
     {
         return [
             'code' => ['required', 'string', 'max:20'],
-            'name' => ['required', 'string', 'max:60'],
+            'name' => NameRequest::RULES,
             'password' => ['nullable', 'string', 'max:72', 'not_regex:/\x00/'],
-            'pin' => ['bail', 'required', 'string', 'digits:6', 'confirmed'],
         ];
     }
 }

@@ -5,29 +5,32 @@ namespace App\Actions;
 use App\Domain\Vault\SecretToken;
 use App\Domain\Vault\Vault;
 use App\Exceptions\JoinRefused;
+use App\Exceptions\WrongGroupPassword;
 use App\Models\Group;
 use App\Models\Participant;
 use App\Support\GroupTransaction;
+use Illuminate\Support\Str;
 use SensitiveParameter;
 
 final readonly class JoinGroup
 {
     public function __construct(private Vault $vault) {}
 
-    /** @throws JoinRefused */
+    /**
+     * @throws JoinRefused
+     * @throws WrongGroupPassword
+     */
     public function handle(
         string $code,
         string $name,
-        #[SensitiveParameter] string $pin,
         #[SensitiveParameter] ?string $password = null,
     ): JoinedParticipant {
         $group = Group::findByCode($code) ?? throw JoinRefused::unknownCode();
         $this->ensureOpen($group);
         $this->ensurePassword($group, $password);
 
-        // O Argon2id fica fora da transação para não segurar a trava do grupo.
         $token = SecretToken::generate();
-        $columns = ['token_hash' => SecretToken::hash($token), ...$this->vault->createKeys($token, $pin)->toColumns()];
+        $columns = ['token_hash' => SecretToken::hash($token), ...$this->vault->createKeys($token)->toColumns()];
 
         $participant = GroupTransaction::run($group, function (Group $current) use ($group, $password, $name, $columns): Participant {
             $this->ensureOpen($current);
@@ -38,7 +41,7 @@ final readonly class JoinGroup
 
             $this->ensureNameAvailable($current, $name);
 
-            return $current->participants()->create(['name' => $name, ...$columns]);
+            return $current->participants()->create(['name' => Str::squish($name), ...$columns]);
         });
 
         return new JoinedParticipant($participant, $token);
@@ -56,13 +59,13 @@ final readonly class JoinGroup
     private function ensurePassword(Group $group, #[SensitiveParameter] ?string $password): void
     {
         if (! $group->acceptsPassword($password)) {
-            throw JoinRefused::wrongPassword();
+            throw new WrongGroupPassword;
         }
     }
 
     private function ensureNameAvailable(Group $group, string $name): void
     {
-        if ($group->participants()->where('name_key', Participant::nameKey($name))->exists()) {
+        if ($group->participants()->where('name_key', Participant::nameKey($group->id, $name))->exists()) {
             throw JoinRefused::nameTaken();
         }
     }
