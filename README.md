@@ -7,26 +7,33 @@ Laravel 13, Inertia 3, Vue 3, Tailwind 4 e SQLite.
 ## O que faz
 
 - Quem organiza cria o grupo (regras, valor, local, data, prazo e senha opcional) e recebe um link de administração e um código de convite.
-- Cada pessoa entra com o código, escolhe um PIN de 6 dígitos e recebe um link só dela. Não há cadastro.
+- Cada pessoa entra com o código, informa um nome ou apelido e recebe um link só dela. Não há cadastro.
 - Quem organiza pode remover pessoas, trancar o grupo, criar exclusões ("casal não se tira"), sortear, refazer e desfazer.
 - Cada pessoa monta a lista de desejos com links e informa endereço e detalhes de entrega, visíveis só para ela e para quem a tirou.
 - Depois do sorteio, quem presenteia conversa com quem recebe sem se identificar e avisa quando comprou ou enviou.
-- O grupo e tudo ligado a ele são apagados 30 dias após o evento (precisa do agendador do Laravel: `php artisan schedule:work`, ou cron em produção).
+- Cada pessoa baixa ou apaga os próprios dados, e quem organiza apaga o grupo inteiro quando quiser.
 
 ## Diferenciais
 
-- **Cofre por pessoa.** Cada resultado é selado com a chave pública de quem tirou (`crypto_box_seal`). A chave privada fica cifrada com Argon2id sobre token + PIN, e nenhum dos dois é gravado. Uma cópia do banco, mesmo com a `APP_KEY`, não revela os pares.
+- **Envelope por pessoa.** Cada resultado é selado com a chave pública de quem tirou (`crypto_box_seal`). A chave privada fica cifrada com uma chave derivada do link pessoal, e o banco só guarda o hash do link. Uma cópia do banco, mesmo com a `APP_KEY`, não revela os pares.
 - **Sorteio justo que sempre termina.** Primeiro, permutações uniformes; se as exclusões forem apertadas demais, emparelhamento em grafo bipartido, que acha solução sempre que ela existe.
-- **Sorteio impossível explicado.** O erro diz exatamente quais pessoas travam.
-- **Vazamento testado.** Um teste troca todos os pares e confere que nenhuma página com cofre fechado muda.
+- **Sorteio impossível explicado.** O erro diz quais pessoas travam. Também é recusado o sorteio em que as exclusões deixam alguém com um único destino possível, porque o par já seria conhecido.
+- **Vazamento testado.** Um teste troca todos os pares e confere que nenhuma página muda antes de a pessoa pedir para ver quem tirou.
 
 ## Limites honestos
 
-- Quem controla o servidor em execução pode alterar o código e capturar token e PIN em uso. O cofre protege o banco e os backups.
-- PIN esquecido não tem recuperação. Antes do sorteio, a pessoa é removida e entra de novo; depois, é preciso desfazer o sorteio.
-- Com 3 participantes só há dois resultados possíveis: quem abre o próprio cofre deduz o resto.
-- Quem organiza pode criar exclusões a ponto de sobrar um único resultado.
-- O link pessoal é a chave: quem tiver o link vê os desejos e o endereço daquela pessoa, mas não quem ela tirou.
+- Quem controla o servidor em execução pode alterar o código e capturar links em uso. O envelope protege o banco e os backups.
+- O link pessoal basta para ver quem a pessoa tirou, os desejos e o endereço dela. Não compartilhe.
+- Link perdido não tem recuperação. Antes do sorteio, a pessoa é removida e entra de novo; depois, é preciso desfazer o sorteio.
+- Com 3 participantes só há dois resultados possíveis: quem vê o próprio resultado deduz o resto.
+- Quem organiza pode refazer o sorteio, ou remover alguém e entrar com o mesmo nome. A página de cada pessoa mostra as exclusões e quantas vezes o sorteio foi feito.
+
+## Privacidade
+
+- Não pede e-mail, telefone nem CPF, e não usa analytics nem serviços de terceiros.
+- Nomes, desejos, endereços, mensagens e dados do grupo ficam cifrados no banco.
+- Endereço e rastreio são apagados 10 dias após o evento; o grupo, 30 dias após, e nunca passa de 13 meses.
+- A página `/privacidade` explica tudo e mostra o contato definido em `PRIVACY_CONTACT`. Quem publica o sistema é o responsável pelos dados.
 
 Detalhes em [docs/arquitetura.md](docs/arquitetura.md); requisitos em [docs/briefing.md](docs/briefing.md).
 
@@ -45,6 +52,16 @@ php artisan serve
 ```
 
 Depois, abra http://localhost:8000.
+
+## Em produção
+
+1. No `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` com https, `SESSION_SECURE_COOKIE=true` e `PRIVACY_CONTACT` com um contato real. Atrás de proxy, `TRUSTED_PROXIES` com o IP ou a rede dele.
+2. Cron a cada minuto para `php artisan schedule:run`. Sem ele, os dados não são apagados no prazo.
+3. No servidor web, desligue o log de acesso em `/p/` e `/o/`: as URLs contêm os links secretos.
+4. Guarde backups por no máximo 7 dias, sem `storage/framework/sessions`, e rode `php artisan groups:purge` ao restaurar.
+5. Rode `php artisan deploy:check`: ele avisa o que ficou faltando no `.env`.
+
+Para testar o agendador localmente, use `php artisan schedule:work`.
 
 ## Testes
 
