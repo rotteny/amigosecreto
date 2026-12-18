@@ -25,6 +25,7 @@ Consequências:
 
 ### O que NÃO pode vazar o par por outro caminho
 - `messages` e `gift_status` pertencem a quem **recebe**; nunca gravar id de quem presenteia. A autoria é só o lado: `giver` ou `receiver`.
+- O DevTools do Inertia fica desligado: ele grava em disco as props das páginas, inclusive as do cofre aberto.
 - Nenhum log, evento, exceção ou timestamp pode ligar as duas pontas. O participante que abre o cofre não tem nada atualizado na própria linha, e `participants` não tem `updated_at`: o horário do status do presente, cruzado com logs de acesso, apontaria quem presenteia.
 - Sessão em arquivo, **nunca no banco** (`SESSION_DRIVER=file`): ela guarda o cofre aberto e a última URL, que contém o token. No banco, uma cópia dele com a `APP_KEY` revelaria pares. O cache também fica em arquivo.
 - PIN, senha, endereço e mensagens não voltam para a sessão em erro de validação (`dontFlash`).
@@ -53,10 +54,12 @@ Expurgo: comando agendado apaga grupo e tudo ligado a ele 30 dias após `event_d
 - Remover participante e editar exclusões, só antes do sorteio. Depois, o caminho é "Desfazer sorteio" (volta a `drawn_at = null`, apaga envelopes, mensagens e status; `draw_version` **não** volta, senão um cofre aberto antes valeria no sorteio seguinte; o grupo segue trancado até o organizador destrancar), mudar e sortear de novo.
 - O organizador vê nomes, tamanho da lista de desejos (contagem) e se há endereço (sim/não). Não vê endereço, desejos nem mensagens.
 - Desejos, endereço e detalhes só aparecem para a própria pessoa e para quem a tirou, com o cofre aberto.
-- Rate limit: entrada por IP e por código; PIN 5 erros a cada 15 min por participante; criação e mensagens por IP.
+- Rate limit por minuto: entrada 30 por IP e 30 por código; consulta de código 60 por IP; criação 5 por IP; mensagens 20 por IP; demais ações dos links 120 por IP.
+- PIN: 5 erros a cada 15 min por participante, contados sob trava (tentativas simultâneas entram em fila). Acertar o PIN não zera a conta. O bloqueio volta como erro do campo `pin`.
+- Confirmar o recebimento vale em qualquer status (presente entregue em mãos); depois disso, quem presenteia não altera mais o status.
 
 ## HTTP e páginas Inertia
-Erros de ação via flash `toast: {type: 'success'|'error', message}`; validação pelos `errors` do Inertia. Datas em ISO `YYYY-MM-DD`.
+Erros de ação via flash `toast: {type: 'success'|'error', message}` (`page.flash.toast`); validação pelos `errors` do Inertia. Erros 403, 404, 419, 429 e 500 (fora do debug) renderizam a página `Error` com a prop `status`. Datas em ISO `YYYY-MM-DD`.
 
 | Rota | Página / ação |
 |---|---|
@@ -78,6 +81,10 @@ Erros de ação via flash `toast: {type: 'success'|'error', message}`; validaç�
 | `POST /p/{token}/mensagens` | `side, body` (`giver` exige cofre aberto) |
 | `PUT /p/{token}/presente` | `status: bought|shipped, tracking_code?` (exige cofre aberto) |
 | `PUT /p/{token}/recebido` | quem recebe confirma |
+
+Tamanhos máximos: grupo `name` 80, `rules` 2000, `location` 150, valor R$ 100.000, senha 4 a 72, `event_date` em até 2 anos; pessoa `name` 60, PIN 6 dígitos, `address` 500, `delivery_notes` 1000; desejo `title` 120, `description` 1000, 5 links de 2048; mensagem 1000; `tracking_code` 50.
+
+Depois de cada ação o redirecionamento é para a página do próprio link, sem usar `Referer` nem a URL anterior da sessão. Todas as respostas levam CSP sem script inline, `no-store` e `no-referrer`; só a Home pode ser indexada. As páginas com token cifram o histórico do navegador, e fechar o cofre o limpa.
 
 ### Props
 ```ts
