@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import EnvelopeSeal from '@/components/reveal/EnvelopeSeal.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
-const props = defineProps<{ ready: boolean; instant?: boolean }>();
+const props = defineProps<{
+    ready: boolean;
+    /** True enquanto o servidor busca o par; ao terminar sem par, volta ao envelope fechado. */
+    loading: boolean;
+    instant?: boolean;
+}>();
 const emit = defineEmits<{ start: []; revealed: [] }>();
 
 const stage = ref<'closed' | 'count'>('closed');
@@ -43,7 +49,24 @@ function start(): void {
     }, 850);
 }
 
+function backToClosed(): void {
+    clearInterval(timer);
+    countDone.value = false;
+    stage.value = 'closed';
+    toast.error('Não deu para abrir o envelope. Tente de novo.', {
+        id: 'reveal-failed',
+    });
+}
+
 watch(() => props.ready, finishIfReady);
+watch(
+    () => props.loading,
+    (isLoading, wasLoading) => {
+        if (wasLoading && !isLoading && !props.ready) {
+            backToClosed();
+        }
+    },
+);
 onBeforeUnmount(() => clearInterval(timer));
 </script>
 
