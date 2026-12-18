@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Props\OrganizerPage;
 use App\Http\Requests\UpdateGroupRequest;
 use App\Models\Group;
+use App\Support\ShareMeta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,7 +18,8 @@ class GroupController extends Controller
 {
     public function show(Request $request, Group $group, OrganizerPage $page): Response
     {
-        return Inertia::render('organizer/Show', $page->of($group, $this->secretToken($request, 'adminToken')));
+        return Inertia::render('organizer/Show', $page->of($group, $this->secretToken($request, 'adminToken')))
+            ->withViewData(['meta' => ShareMeta::organizer($group)]);
     }
 
     public function update(UpdateGroupRequest $request, Group $group, UpdateGroup $updateGroup): RedirectResponse

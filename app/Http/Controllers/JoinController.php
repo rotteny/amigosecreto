@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Support\ClientSource;
 use App\Support\GroupCode;
 use App\Support\PasswordAttempts;
+use App\Support\ShareMeta;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,7 +24,9 @@ class JoinController extends Controller
     {
         $group = $code === null ? null : Group::findByCode($code);
 
-        return Inertia::render('groups/Join', JoinPage::of($code, $group));
+        $response = Inertia::render('groups/Join', JoinPage::of($code, $group));
+
+        return $group === null ? $response : $response->withViewData(['meta' => ShareMeta::invite($group)]);
     }
 
     public function store(JoinGroupRequest $request, JoinGroup $joinGroup, PasswordAttempts $attempts): RedirectResponse

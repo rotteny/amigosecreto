@@ -146,3 +146,4 @@ Nenhuma medida técnica garante conformidade sozinha: quem publica o sistema é 
 - Depois do sorteio, `wishes_count` e `has_address` vão como `null` para o organizador: mudanças ali poderiam apontar quem agiu.
 - `participants.created_at` guarda só a data, e o id é aleatório (UUID v4), sem horário embutido como no ULID.
 - `name_key` inclui o `group_id` no HMAC; listas ordenam pelo nome decifrado. Nome, regras e local do grupo também são cifrados.
+- **Prévia de compartilhamento:** `ShareMeta` escreve Open Graph e Twitter Card no HTML do servidor (`app.blade.php`), por tipo de link; só leva o nome do grupo, nunca nome de participante nem quem tirou quem. Grupo com senha mostra só o nome no convite; links com token e páginas de erro não levam `og:url`.
