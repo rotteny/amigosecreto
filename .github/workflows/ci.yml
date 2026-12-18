@@ -59,10 +59,6 @@ jobs:
       - name: Check do front (vp check)
         run: npm run check
 
-      # As rotas tipadas (resources/js/routes, actions, wayfinder) sao geradas e ficam fora do git.
-      - name: Gerar rotas do Wayfinder
-        run: php artisan wayfinder:generate --with-form
-
       - name: Tipos do front (vue-tsc)
         run: npm run types:check
 

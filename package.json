@@ -1,5 +1,6 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
+    "name": "caixasecreta",
     "private": true,
     "type": "module",
     "scripts": {
@@ -27,9 +28,7 @@
         "vue-sonner": "^2.1.0"
     },
     "devDependencies": {
-        "@laravel/vite-plugin-wayfinder": "^0.1.11",
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.12",
         "@vitejs/plugin-vue": "^6.1.2",
         "typescript": "^6.0.3",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",

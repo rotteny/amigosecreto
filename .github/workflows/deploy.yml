@@ -45,21 +45,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # O plugin do Vite (wayfinder) chama `php artisan wayfinder:generate` no
-      # build: precisa de PHP, vendor/ e um .env com APP_KEY (so de build).
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: '8.4'
-          extensions: intl, sodium, pdo_sqlite, mbstring
-          tools: composer:v2
-          coverage: none
-
-      - name: Composer install e .env de build
-        run: |
-          composer install --no-dev --no-interaction --prefer-dist --no-progress
-          cp .env.example .env
-          php artisan key:generate
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
