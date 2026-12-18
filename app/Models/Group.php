@@ -6,6 +6,7 @@ use App\Domain\Draw\DrawPool;
 use App\Domain\Vault\SecretToken;
 use App\Enums\JoinBlock;
 use App\Exceptions\GroupAlreadyDrawn;
+use App\Exceptions\GroupNotDrawn;
 use Carbon\CarbonImmutable;
 use Database\Factories\GroupFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -119,6 +120,14 @@ class Group extends Model
     {
         if ($this->isDrawn()) {
             throw new GroupAlreadyDrawn;
+        }
+    }
+
+    /** @throws GroupNotDrawn */
+    public function ensureDrawn(): void
+    {
+        if (! $this->isDrawn()) {
+            throw new GroupNotDrawn;
         }
     }
 

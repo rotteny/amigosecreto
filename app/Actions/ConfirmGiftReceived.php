@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\GiftStatus;
+use App\Exceptions\GroupNotDrawn;
+use App\Models\Group;
+use App\Models\Participant;
+use App\Support\GroupTransaction;
+
+/** Vale em qualquer status: presente entregue em mãos pode nunca ter sido marcado como enviado. */
+final class ConfirmGiftReceived
+{
+    /** @throws GroupNotDrawn */
+    public function handle(Participant $receiver): void
+    {
+        GroupTransaction::run($receiver->group, function (Group $group) use ($receiver): void {
+            $group->ensureDrawn();
+            $group->participants()->findOrFail($receiver->id)->update(['gift_status' => GiftStatus::Received]);
+        });
+    }
+}
