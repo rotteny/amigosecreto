@@ -12,7 +12,7 @@ Laravel 13, Inertia 3, Vue 3 (TypeScript), Tailwind 4 e SQLite. Sem contas: todo
 | Senha do grupo | combinada entre as pessoas | hash do Laravel |
 
 ### Modo cofre
-1. Ao entrar, o servidor gera um par de chaves `crypto_box` para o participante. A pública fica em claro. A privada é cifrada (`crypto_secretbox`) com uma chave derivada por Argon2id de `token || PIN`, com salt próprio.
+1. Ao entrar, o servidor gera um par de chaves `crypto_box` para o participante. A pública fica em claro. A privada é cifrada (`crypto_secretbox`) com uma chave derivada por Argon2id de `token || PIN`, com salt próprio. O custo do Argon2id fica gravado na linha, para que mudar a configuração não inutilize cofres antigos.
 2. No sorteio, o servidor sela (`crypto_box_seal`) para a chave pública de cada pessoa um payload de **tamanho fixo** com versão do sorteio e id de quem ela tirou. Só isso é gravado, em `sealed_match`.
 3. Na revelação, token + PIN abrem a chave privada, que abre o envelope. PIN errado é detectado pela autenticação do `secretbox`.
 
@@ -21,33 +21,36 @@ Consequências:
 - O organizador não vê pares em nenhuma tela.
 - PIN esquecido não tem recuperação. Antes do sorteio a pessoa pode ser removida e entrar de novo; depois, só refazendo o sorteio sem ela.
 - **Limite honesto:** quem controla o servidor em execução pode alterar o código ou capturar token e PIN em uso. O cofre protege o banco e os backups, não contra um servidor malicioso.
+- **Limites da matemática:** com 3 participantes só existem dois resultados, então quem abre o próprio cofre deduz os outros pares. E quem organiza pode criar tantas exclusões que sobre uma única solução (ex.: 4 pessoas em que só A-B e C-D são permitidos).
 
 ### O que NÃO pode vazar o par por outro caminho
 - `messages` e `gift_status` pertencem a quem **recebe**; nunca gravar id de quem presenteia. A autoria é só o lado: `giver` ou `receiver`.
-- Nenhum log, evento, exceção ou timestamp pode ligar as duas pontas. O participante que abre o cofre não tem nada atualizado na própria linha.
+- Nenhum log, evento, exceção ou timestamp pode ligar as duas pontas. O participante que abre o cofre não tem nada atualizado na própria linha, e `participants` não tem `updated_at`: o horário do status do presente, cruzado com logs de acesso, apontaria quem presenteia.
+- Sessão em arquivo, **nunca no banco** (`SESSION_DRIVER=file`): ela guarda o cofre aberto e a última URL, que contém o token. No banco, uma cópia dele com a `APP_KEY` revelaria pares. O cache também fica em arquivo.
+- PIN, senha, endereço e mensagens não voltam para a sessão em erro de validação (`dontFlash`).
 - O cofre aberto fica em sessão cifrada (`SESSION_ENCRYPT=true`), expira em 30 min e guarda o id de quem foi tirado amarrado ao participante e à versão do sorteio.
 - Páginas com token: `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Cache-Control: no-store`.
 
 ## Sorteio
-- Embaralhamento com `random_int`. Primeiro, amostragem por rejeição (permutação uniforme aceita se respeitar todas as regras), com número limitado de tentativas.
-- Esgotadas as tentativas, emparelhamento bipartido aleatorizado (caminhos aumentantes): sempre termina e encontra solução se houver.
+- Embaralhamento com `Random\Randomizer`, cujo gerador padrão é criptográfico. Primeiro, amostragem por rejeição (permutação uniforme aceita se respeitar todas as regras), com número limitado de tentativas.
+- Esgotadas as tentativas, emparelhamento bipartido aleatorizado (caminhos aumentantes): sempre termina e encontra solução se houver. Aqui a escolha é aleatória, mas não exatamente uniforme.
 - Sem emparelhamento perfeito, o sorteio é impossível: o erro traz os nomes do conjunto que trava (violação de Hall) para o organizador ajustar as exclusões.
-- Transação com trava da linha do grupo. Sortear tranca o grupo. Refazer incrementa `draw_version`, troca todos os envelopes e apaga mensagens e status de presente.
-- Viabilidade é checada também ao editar exclusões, antes do sorteio.
+- Transação com trava: no SQLite, `BEGIN IMMEDIATE` põe as escritas em fila (ele ignora `FOR UPDATE`); em outros bancos, trava da linha do grupo. Sortear tranca o grupo. Refazer incrementa `draw_version`, troca todos os envelopes e apaga mensagens e status de presente.
+- Viabilidade é checada também ao editar exclusões, antes do sorteio. Exclusão que trava é aceita com aviso, porque mais gente ainda pode entrar. Com menos de 3 pessoas, `feasible` é falso e `blocked_names` vem vazio.
 
 ## Dados
-- **groups**: `code` (6 caracteres sem ambíguos, único), `admin_token_hash`, `name`, `rules`, `gift_value_cents?`, `location?` (local da troca), `join_deadline?`, `event_date`, `password_hash?`, `locked_at?`, `draw_version` (0 = não sorteado), `drawn_at?`
-- **participants**: ULID, `group_id`, `name` (único no grupo, sem diferenciar maiúsculas), `token_hash`, `public_key`, `encrypted_secret_key`, `kdf_salt`, `sealed_match?`, `address?` e `delivery_notes?` (cast `encrypted`), `gift_status` (`none|bought|shipped|received`) e `tracking_code?` (cifrado): o presente que a pessoa vai **receber**
+- **groups**: `code` (6 caracteres sem ambíguos, único), `admin_token_hash`, `name`, `rules`, `gift_value_cents?`, `location?` (local da troca), `join_deadline?`, `event_date`, `password_hash?`, `locked_at?`, `draw_version` (só cresce; 0 = nunca sorteado), `drawn_at?` (null = não sorteado)
+- **participants**: ULID, `group_id`, `name`, `name_key` (nome normalizado, único no grupo; o SQLite só ignora maiúsculas sem acento), `token_hash`, `public_key`, `encrypted_secret_key`, `kdf_salt`, `kdf_opslimit`, `kdf_memlimit`, `sealed_match?`, `address?` e `delivery_notes?` (cast `encrypted`), `gift_status` (`none|bought|shipped|received`) e `tracking_code?` (cifrado): o presente que a pessoa vai **receber**
 - **exclusions**: `group_id`, `participant_a_id`, `participant_b_id` (par simétrico, único, ids ordenados)
 - **wishes**: `participant_id`, `title`, `description?`, `links` (JSON, até 5, só http/https)
 - **messages**: `receiver_id`, `side` (`giver|receiver`), `body` (cifrado), `created_at`
 
-Expurgo: comando agendado apaga grupo e tudo ligado a ele 30 dias após `event_date`.
+Expurgo: comando agendado apaga grupo e tudo ligado a ele 30 dias após `event_date`. `secure_delete` do SQLite sobrescreve o conteúdo apagado.
 
 ## Regras
 - Mínimo de 3 participantes para sortear.
 - Entrar exige: código válido, grupo destrancado, não sorteado, dentro do prazo e senha certa, se houver.
-- Remover participante e editar exclusões, só antes do sorteio. Depois, o caminho é "Desfazer sorteio" (volta a `drawn_at = null`, apaga envelopes, mensagens e status), mudar e sortear de novo.
+- Remover participante e editar exclusões, só antes do sorteio. Depois, o caminho é "Desfazer sorteio" (volta a `drawn_at = null`, apaga envelopes, mensagens e status; `draw_version` **não** volta, senão um cofre aberto antes valeria no sorteio seguinte; o grupo segue trancado até o organizador destrancar), mudar e sortear de novo.
 - O organizador vê nomes, tamanho da lista de desejos (contagem) e se há endereço (sim/não). Não vê endereço, desejos nem mensagens.
 - Desejos, endereço e detalhes só aparecem para a própria pessoa e para quem a tirou, com o cofre aberto.
 - Rate limit: entrada por IP e por código; PIN 5 erros a cada 15 min por participante; criação e mensagens por IP.
