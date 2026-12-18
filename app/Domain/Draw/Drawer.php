@@ -3,6 +3,7 @@
 namespace App\Domain\Draw;
 
 use App\Exceptions\DrawImpossible;
+use App\Exceptions\DrawPredictable;
 use App\Exceptions\NotEnoughParticipants;
 use Random\Randomizer;
 
@@ -22,6 +23,7 @@ final readonly class Drawer
      *
      * @throws NotEnoughParticipants
      * @throws DrawImpossible
+     * @throws DrawPredictable
      */
     public function draw(DrawPool $pool): array
     {
@@ -29,7 +31,18 @@ final readonly class Drawer
             throw new NotEnoughParticipants(self::MIN_PARTICIPANTS);
         }
 
-        return $this->drawByRejection($pool) ?? $this->drawByMatching($pool);
+        $matching = $this->matcher->match($pool);
+        $feasibility = $this->analyse($pool, $matching);
+
+        if ($feasibility->blockedNames !== []) {
+            throw new DrawImpossible($feasibility->blockedNames);
+        }
+
+        if ($feasibility->forcedNames !== []) {
+            throw new DrawPredictable($feasibility->forcedNames);
+        }
+
+        return $this->drawByRejection($pool) ?? $matching->pairs;
     }
 
     public function check(DrawPool $pool): DrawFeasibility
@@ -38,9 +51,18 @@ final readonly class Drawer
             return new DrawFeasibility(feasible: false);
         }
 
-        $matching = $this->matcher->match($pool);
+        return $this->analyse($pool, $this->matcher->match($pool));
+    }
 
-        return new DrawFeasibility($matching->isComplete(), $pool->namesOf($matching->blockedIds));
+    private function analyse(DrawPool $pool, Matching $matching): DrawFeasibility
+    {
+        $forcedIds = $matching->isComplete() ? ForcedPairs::of($pool, $matching->pairs) : [];
+
+        return new DrawFeasibility(
+            feasible: $matching->isComplete() && $forcedIds === [],
+            blockedNames: $pool->namesOf($matching->blockedIds),
+            forcedNames: $pool->namesOf($forcedIds),
+        );
     }
 
     /**
@@ -61,17 +83,5 @@ final readonly class Drawer
         }
 
         return null;
-    }
-
-    /** @return array<string, string> */
-    private function drawByMatching(DrawPool $pool): array
-    {
-        $matching = $this->matcher->match($pool);
-
-        if (! $matching->isComplete()) {
-            throw new DrawImpossible($pool->namesOf($matching->blockedIds));
-        }
-
-        return $matching->pairs;
     }
 }

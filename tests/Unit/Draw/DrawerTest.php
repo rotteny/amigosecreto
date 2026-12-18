@@ -3,7 +3,10 @@
 use App\Domain\Draw\Drawer;
 use App\Domain\Draw\DrawPool;
 use App\Exceptions\DrawImpossible;
+use App\Exceptions\DrawPredictable;
 use App\Exceptions\NotEnoughParticipants;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 
 /** @return array<string, string> */
 function people(int $count): array
@@ -72,14 +75,90 @@ test('1.000 sorteios em que a rejeição falha ainda terminam com solução', fu
     }
 });
 
-test('encontra a única solução possível', function () {
-    $exclusions = [['p1', 'p3'], ['p1', 'p4'], ['p2', 'p3'], ['p2', 'p4']];
+/**
+ * Força bruta: quem, entre todos os sorteios válidos, só aparece com um destino.
+ *
+ * @return list<string>|null null se não há sorteio válido
+ */
+function forcedByBruteForce(DrawPool $pool): ?array
+{
+    $ids = $pool->ids();
+    $receivers = [];
 
-    $pairs = (new Drawer)->draw(DrawPool::make(people(4), $exclusions));
-    ksort($pairs);
+    $assign = function (array $pairs, array $left) use (&$assign, &$receivers, $ids, $pool): void {
+        $giver = $ids[count($pairs)] ?? null;
 
-    expect($pairs)->toBe(['p1' => 'p2', 'p2' => 'p1', 'p3' => 'p4', 'p4' => 'p3']);
+        if ($giver === null) {
+            foreach ($pairs as $from => $to) {
+                $receivers[$from][$to] = true;
+            }
+
+            return;
+        }
+
+        foreach ($left as $index => $receiver) {
+            if ($pool->allows($giver, $receiver)) {
+                $assign([...$pairs, $giver => $receiver], array_diff_key($left, [$index => true]));
+            }
+        }
+    };
+    $assign([], $ids);
+
+    return $receivers === [] ? null : array_keys(array_filter($receivers, fn (array $options): bool => count($options) === 1));
+}
+
+test('recusa o sorteio em que o par de alguém já é conhecido', function () {
+    $everyoneButTwo = array_map(fn (int $number): array => ['p1', "p{$number}"], range(3, 10));
+    $pool = DrawPool::make(people(10), $everyoneButTwo);
+    $drawer = new Drawer;
+
+    $feasibility = $drawer->check($pool);
+    expect($feasibility->feasible)->toBeFalse()
+        ->and($feasibility->blockedNames)->toBe([])
+        ->and($feasibility->forcedNames)->toContain('Pessoa p1')
+        ->and(fn () => $drawer->draw($pool))->toThrow(DrawPredictable::class, 'Pessoa p1');
 });
+
+test('a checagem de par forçado bate com a força bruta em grupos pequenos', function () {
+    $randomizer = new Randomizer(new Mt19937(2026));
+    $seen = ['impossível' => 0, 'forçado' => 0, 'livre' => 0];
+
+    for ($round = 0; $round < 600; $round++) {
+        $count = $randomizer->getInt(3, 6);
+        $exclusions = [];
+
+        for ($a = 1; $a <= $count; $a++) {
+            for ($b = $a + 1; $b <= $count; $b++) {
+                if ($randomizer->getInt(1, 100) <= 40) {
+                    $exclusions[] = ["p{$a}", "p{$b}"];
+                }
+            }
+        }
+
+        $pool = DrawPool::make(people($count), $exclusions);
+        $forced = forcedByBruteForce($pool);
+        $feasibility = (new Drawer)->check($pool);
+
+        expect($feasibility->blockedNames === [])->toBe($forced !== null)
+            ->and($feasibility->forcedNames)->toBe($pool->namesOf($forced ?? []))
+            ->and($feasibility->feasible)->toBe($forced === []);
+        $seen[$forced === null ? 'impossível' : ($forced === [] ? 'livre' : 'forçado')]++;
+    }
+
+    expect(min($seen))->toBeGreaterThan(20);
+});
+
+test('grupos pequenos comuns e o grupo cheio continuam viáveis', function (int $count, array $exclusions) {
+    $pool = DrawPool::make(people($count), $exclusions);
+
+    expect((new Drawer)->check($pool)->feasible)->toBeTrue();
+    expectValidDraw($pool, (new Drawer)->draw($pool));
+})->with([
+    'três sem exclusão' => [3, []],
+    'dois casais' => [4, [['p1', 'p2'], ['p3', 'p4']]],
+    'cem pessoas' => [100, []],
+    'cem pessoas com muitas exclusões' => [100, exclusionsLeavingOnlyNeighbours(100)],
+]);
 
 test('com três pessoas os dois resultados possíveis aparecem em proporção parecida', function () {
     $pool = DrawPool::make(people(3));
