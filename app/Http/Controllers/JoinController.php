@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\JoinGroup;
+use App\Http\Props\JoinPage;
+use App\Http\Requests\JoinGroupRequest;
+use App\Models\Group;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class JoinController extends Controller
+{
+    /** Aviso, só para a próxima página, de que o link pessoal acabou de ser criado. */
+    public const string JUST_JOINED = 'just_joined';
+
+    public function show(?string $code = null): Response
+    {
+        $group = $code === null ? null : Group::findByCode($code);
+
+        return Inertia::render('groups/Join', JoinPage::of($code, $group));
+    }
+
+    public function store(JoinGroupRequest $request, JoinGroup $joinGroup): RedirectResponse
+    {
+        $joined = $joinGroup->handle(
+            $request->validated('code'),
+            $request->validated('name'),
+            $request->validated('pin'),
+            $request->validated('password'),
+        );
+
+        return redirect()->route('participant.show', $joined->token)
+            ->with(self::JUST_JOINED, $joined->participant->id);
+    }
+}

@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Controllers\Organizer;
+
+use App\Actions\UpdateGroup;
+use App\Http\Controllers\Controller;
+use App\Http\Props\OrganizerPage;
+use App\Http\Requests\UpdateGroupRequest;
+use App\Models\Group;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class GroupController extends Controller
+{
+    public function show(Request $request, Group $group, OrganizerPage $page): Response
+    {
+        $adminToken = (string) $request->route()?->originalParameter('adminToken');
+
+        return Inertia::render('organizer/Show', $page->of($group, $adminToken));
+    }
+
+    public function update(UpdateGroupRequest $request, Group $group, UpdateGroup $updateGroup): RedirectResponse
+    {
+        $updateGroup->handle($group, $request->details());
+
+        return $this->done('Grupo atualizado.');
+    }
+}
