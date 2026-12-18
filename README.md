@@ -8,7 +8,7 @@ Laravel 13, Inertia 3, Vue 3, Tailwind 4 e SQLite.
 
 - Quem organiza cria o grupo (regras, valor, local, data, prazo e senha opcional) e recebe um link de administração e um código de convite.
 - Cada pessoa entra com o código, informa um nome ou apelido e recebe um link só dela. Não há cadastro.
-- Quem organiza pode remover pessoas, trancar o grupo, criar exclusões ("casal não se tira"), sortear, refazer e desfazer.
+- Quem organiza pode remover pessoas, trancar o grupo, criar exclusões ("casal não se tira"), sortear, desfazer o sorteio e sortear de novo.
 - Cada pessoa monta a lista de desejos com links e informa endereço e detalhes de entrega, visíveis só para ela e para quem a tirou.
 - Depois do sorteio, quem presenteia conversa com quem recebe sem se identificar e avisa quando comprou ou enviou.
 - Cada pessoa baixa ou apaga os próprios dados, e quem organiza apaga o grupo inteiro quando quiser.

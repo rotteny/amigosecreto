@@ -74,13 +74,15 @@ Erros de ação via flash `toast: {type: 'success'|'error', message}` (`page.fla
 | `GET /p/{token}` | `participant/Show` |
 | `POST /p/{token}/desejos` · `PATCH` e `DELETE /p/{token}/desejos/{wish}` | `title, description, links[]` |
 | `PUT /p/{token}/entrega` | `address, delivery_notes` |
-| `POST /p/{token}/mensagens` | `side, body` |
-| `PUT /p/{token}/presente` | `status: bought|shipped, tracking_code?` |
-| `PUT /p/{token}/recebido` | quem recebe confirma |
+| `POST /p/{token}/mensagens` | `side, body, draw_version` |
+| `PUT /p/{token}/presente` | `status: bought|shipped, tracking_code?, draw_version` (voltar para `bought` apaga o rastreio) |
+| `PUT /p/{token}/recebido` | `draw_version`; quem recebe confirma |
 
 Tamanhos máximos: grupo `name` 80, `rules` 2000, `location` 150, valor R$ 100.000, senha 8 a 72, `event_date` até 1 ano após a criação do grupo (cabe no teto de 13 meses); pessoa `name` 60, `address` 500, `delivery_notes` 1000; desejo `title` 120, `description` 1000, 5 links de 2048; mensagem 1000; `tracking_code` 50.
 
-Depois de cada ação o redirecionamento é para a página do próprio link, sem usar `Referer` nem a URL anterior da sessão. Todas as respostas levam CSP sem script inline, `no-store` e `no-referrer`; só a Home e `/privacidade` podem ser indexadas. As páginas com token cifram o histórico do navegador.
+`draw_version` (inteiro, obrigatório) é a versão do sorteio que a tela mostrava (`group.draw_version`). Mensagens, presente e recebido a conferem dentro da transação do grupo: se o sorteio mudou, nada é gravado e volta o toast de erro "O sorteio mudou. Atualize a página.".
+
+Depois de cada ação o redirecionamento é para a página do próprio link, sem usar `Referer` nem a URL anterior da sessão. Todas as respostas levam CSP sem script inline, `no-store` e `no-referrer`; só a Home pode ser indexada (`/privacidade` leva `noindex`). As páginas com token cifram o histórico do navegador.
 
 ### Props
 ```ts
