@@ -11,8 +11,8 @@ return new class extends Migration
         Schema::create('exclusions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('group_id')->constrained()->cascadeOnDelete();
-            $table->foreignUlid('participant_a_id')->constrained('participants')->cascadeOnDelete();
-            $table->foreignUlid('participant_b_id')->constrained('participants')->cascadeOnDelete();
+            $table->foreignUuid('participant_a_id')->constrained('participants')->cascadeOnDelete();
+            $table->foreignUuid('participant_b_id')->constrained('participants')->cascadeOnDelete();
 
             $table->unique(['participant_a_id', 'participant_b_id']);
         });

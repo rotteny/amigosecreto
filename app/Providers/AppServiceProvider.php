@@ -2,8 +2,6 @@
 
 namespace App\Providers;
 
-use App\Domain\Vault\KdfCost;
-use App\Domain\Vault\Vault;
 use App\Models\Group;
 use App\Models\Participant;
 use Carbon\CarbonImmutable;
@@ -16,14 +14,6 @@ use SensitiveParameter;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void
-    {
-        $this->app->bind(Vault::class, fn (): Vault => new Vault(new KdfCost(
-            config()->integer('amigosecreto.kdf.opslimit'),
-            config()->integer('amigosecreto.kdf.memlimit'),
-        )));
-    }
-
     public function boot(): void
     {
         RateLimits::register();

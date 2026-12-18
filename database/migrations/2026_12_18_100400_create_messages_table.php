@@ -9,11 +9,15 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('messages', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignUlid('receiver_id')->constrained('participants')->cascadeOnDelete();
+            // Id aleatório: um sequencial, posto ao lado do log de acesso, diria quem escreveu cada mensagem.
+            $table->unsignedBigInteger('id')->primary();
+            $table->foreignUuid('receiver_id')->constrained('participants')->cascadeOnDelete();
             $table->string('side');
             $table->text('body');
-            $table->timestamp('created_at')->nullable();
+            $table->unsignedInteger('position');
+            $table->date('created_at');
+
+            $table->unique(['receiver_id', 'position']);
         });
     }
 

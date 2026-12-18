@@ -10,11 +10,10 @@ return new class extends Migration
     {
         Schema::create('wishes', function (Blueprint $table): void {
             $table->id();
-            $table->foreignUlid('participant_id')->constrained()->cascadeOnDelete();
-            $table->string('title');
+            $table->foreignUuid('participant_id')->constrained()->cascadeOnDelete();
+            $table->text('title');
             $table->text('description')->nullable();
-            $table->json('links');
-            $table->timestamps();
+            $table->text('links');
         });
     }
 

@@ -21,11 +21,13 @@ class Wish extends Model
     /** @use HasFactory<WishFactory> */
     use HasFactory;
 
-    protected $attributes = ['description' => null, 'links' => '[]'];
+    public $timestamps = false;
+
+    protected $attributes = ['description' => null];
 
     protected function casts(): array
     {
-        return ['links' => 'array'];
+        return ['title' => 'encrypted', 'description' => 'encrypted', 'links' => 'encrypted:array'];
     }
 
     /** @return BelongsTo<Participant, $this> */

@@ -12,10 +12,10 @@ return new class extends Migration
             $table->id();
             $table->string('code', 6)->unique();
             $table->string('admin_token_hash', 64)->unique();
-            $table->string('name');
+            $table->text('name');
             $table->text('rules')->nullable();
             $table->unsignedInteger('gift_value_cents')->nullable();
-            $table->string('location')->nullable();
+            $table->text('location')->nullable();
             $table->date('join_deadline')->nullable();
             $table->date('event_date')->index();
             $table->string('password_hash')->nullable();

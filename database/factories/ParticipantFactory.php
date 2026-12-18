@@ -11,26 +11,24 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<Participant> */
 class ParticipantFactory extends Factory
 {
-    public const string PIN = '123456';
-
     public function definition(): array
     {
         return [
             'group_id' => Group::factory(),
             'name' => fake()->unique()->name(),
-            ...$this->secretColumns(SecretToken::generate(), self::PIN),
+            ...$this->secretColumns(SecretToken::generate()),
         ];
     }
 
-    public function withSecret(string $token, string $pin = self::PIN): static
+    public function withSecret(string $token): static
     {
-        return $this->state(fn (): array => $this->secretColumns($token, $pin));
+        return $this->state(fn (): array => $this->secretColumns($token));
     }
 
-    /** @return array<string, int|string> */
-    private function secretColumns(string $token, string $pin): array
+    /** @return array<string, string> */
+    private function secretColumns(string $token): array
     {
-        $keys = app(Vault::class)->createKeys($token, $pin);
+        $keys = app(Vault::class)->createKeys($token);
 
         return ['token_hash' => SecretToken::hash($token), ...$keys->toColumns()];
     }

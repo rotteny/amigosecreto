@@ -2,22 +2,21 @@
 
 namespace App\Models;
 
-use App\Domain\Vault\KdfCost;
 use App\Domain\Vault\SecretToken;
 use App\Domain\Vault\VaultKeys;
 use App\Enums\GiftStatus;
+use App\Support\KeyedHash;
+use App\Support\NameText;
 use Carbon\CarbonImmutable;
 use Database\Factories\ParticipantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Casts\Attribute;
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
-use Normalizer;
 use SensitiveParameter;
 
 /**
@@ -28,22 +27,20 @@ use SensitiveParameter;
  * @property string $token_hash
  * @property string $public_key
  * @property string $encrypted_secret_key
- * @property string $kdf_salt
- * @property int $kdf_opslimit
- * @property int $kdf_memlimit
  * @property string|null $sealed_match
  * @property string|null $address
  * @property string|null $delivery_notes
  * @property GiftStatus $gift_status o presente que esta pessoa vai receber
  * @property string|null $tracking_code
+ * @property bool $left pediu para apagar os dados depois do sorteio
  * @property CarbonImmutable|null $created_at
  */
-#[Fillable(['name', 'token_hash', 'public_key', 'encrypted_secret_key', 'kdf_salt', 'kdf_opslimit', 'kdf_memlimit', 'address', 'delivery_notes', 'gift_status', 'tracking_code'])]
-#[Hidden(['token_hash', 'public_key', 'encrypted_secret_key', 'kdf_salt', 'kdf_opslimit', 'kdf_memlimit', 'sealed_match', 'address', 'delivery_notes', 'gift_status', 'tracking_code'])]
+#[Fillable(['name', 'token_hash', 'public_key', 'encrypted_secret_key', 'address', 'delivery_notes', 'gift_status', 'tracking_code'])]
+#[Hidden(['token_hash', 'public_key', 'encrypted_secret_key', 'sealed_match', 'address', 'delivery_notes', 'gift_status', 'tracking_code'])]
 class Participant extends Model
 {
     /** @use HasFactory<ParticipantFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUuids;
 
     public const null UPDATED_AT = null;
 
@@ -53,21 +50,25 @@ class Participant extends Model
         'tracking_code' => null,
     ];
 
+    public const int MAX_WISHES = 30;
+
     protected $attributes = [
         ...self::BEFORE_DRAW,
         'address' => null,
         'delivery_notes' => null,
+        'left' => false,
     ];
 
     protected function casts(): array
     {
         return [
-            'kdf_opslimit' => 'integer',
-            'kdf_memlimit' => 'integer',
+            'name' => 'encrypted',
             'address' => 'encrypted',
             'delivery_notes' => 'encrypted',
             'gift_status' => GiftStatus::class,
             'tracking_code' => 'encrypted',
+            'left' => 'boolean',
+            'created_at' => 'immutable_date',
         ];
     }
 
@@ -98,28 +99,33 @@ class Participant extends Model
         return self::query()->where('token_hash', SecretToken::hash($token))->first();
     }
 
-    /** Chave de unicidade do nome. Feita aqui porque o SQLite só ignora maiúsculas em ASCII. */
-    public static function nameKey(string $name): string
+    /** Unicidade do nome sem guardá-lo em claro. O grupo entra no hash para nomes iguais não se ligarem entre grupos. */
+    public static function nameKey(int $groupId, string $name): string
     {
-        return mb_convert_case((string) Normalizer::normalize(Str::squish($name), Normalizer::FORM_KC), MB_CASE_FOLD);
+        return KeyedHash::of("participant-name:{$groupId}", NameText::normalize($name));
     }
 
     public function vaultKeys(): VaultKeys
     {
-        return new VaultKeys(
-            $this->public_key,
-            $this->encrypted_secret_key,
-            $this->kdf_salt,
-            new KdfCost($this->kdf_opslimit, $this->kdf_memlimit),
-        );
+        return new VaultKeys($this->public_key, $this->encrypted_secret_key);
     }
 
-    /** @return Attribute<string, string> */
-    protected function name(): Attribute
+    public function newUniqueId(): string
     {
-        return Attribute::set(fn (string $name): array => [
-            'name' => Str::squish($name),
-            'name_key' => self::nameKey($name),
-        ]);
+        return (string) Str::uuid();
+    }
+
+    protected static function booted(): void
+    {
+        // Só a data: o horário, cruzado com o log de acesso, ligaria a pessoa ao registro.
+        static::creating(function (Participant $participant): void {
+            $participant->created_at = today();
+        });
+
+        static::saving(function (Participant $participant): void {
+            if ($participant->isDirty('name')) {
+                $participant->name_key = self::nameKey($participant->group_id, $participant->name);
+            }
+        });
     }
 }

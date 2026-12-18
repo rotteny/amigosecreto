@@ -7,10 +7,12 @@ use App\Domain\Vault\SecretToken;
 use App\Enums\JoinBlock;
 use App\Exceptions\GroupAlreadyDrawn;
 use App\Exceptions\GroupNotDrawn;
+use App\Support\NameText;
 use Carbon\CarbonImmutable;
 use Database\Factories\GroupFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +33,7 @@ use SensitiveParameter;
  * @property CarbonImmutable|null $locked_at
  * @property int $draw_version
  * @property CarbonImmutable|null $drawn_at
+ * @property CarbonImmutable $created_at
  */
 #[Fillable(['code', 'admin_token_hash', 'name', 'rules', 'gift_value_cents', 'location', 'join_deadline', 'event_date', 'password_hash'])]
 #[Hidden(['admin_token_hash', 'password_hash'])]
@@ -38,6 +41,8 @@ class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
     use HasFactory;
+
+    public const int MAX_PARTICIPANTS = 100;
 
     protected $attributes = [
         'rules' => null,
@@ -53,12 +58,16 @@ class Group extends Model
     protected function casts(): array
     {
         return [
+            'name' => 'encrypted',
+            'rules' => 'encrypted',
+            'location' => 'encrypted',
             'gift_value_cents' => 'integer',
             'join_deadline' => 'immutable_date:Y-m-d',
             'event_date' => 'immutable_date:Y-m-d',
             'locked_at' => 'immutable_datetime',
             'draw_version' => 'integer',
             'drawn_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
         ];
     }
 
@@ -72,6 +81,14 @@ class Group extends Model
     public function exclusions(): HasMany
     {
         return $this->hasMany(Exclusion::class);
+    }
+
+    /** @return Collection<int, Participant> em ordem alfabética, que só existe depois de decifrar */
+    public function participantsByName(): Collection
+    {
+        return $this->participants()->withCount('wishes')->get()
+            ->sort(fn (Participant $one, Participant $other): int => NameText::compare($one->name, $other->name))
+            ->values();
     }
 
     public static function findByAdminToken(#[SensitiveParameter] string $token): ?self
@@ -111,6 +128,7 @@ class Group extends Model
             $this->isDrawn() => JoinBlock::Drawn,
             $this->isLocked() => JoinBlock::Locked,
             $this->join_deadline?->isBefore(today()) === true => JoinBlock::DeadlinePassed,
+            $this->participants()->count() >= self::MAX_PARTICIPANTS => JoinBlock::Full,
             default => null,
         };
     }
@@ -142,6 +160,12 @@ class Group extends Model
                 fn (Exclusion $exclusion): array => [$exclusion->participant_a_id, $exclusion->participant_b_id],
             ),
         );
+    }
+
+    /** Quem pediu para apagar os dados depois do sorteio só continua aqui enquanto ele valer. */
+    public function removeThoseWhoLeft(): void
+    {
+        $this->participants()->where('left', true)->delete();
     }
 
     /** Apaga tudo que só fazia sentido com os pares atuais. */
