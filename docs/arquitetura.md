@@ -8,28 +8,26 @@ Laravel 13, Inertia 3, Vue 3 (TypeScript), Tailwind 4 e SQLite. Sem contas: todo
 |---|---|---|
 | Token do organizador (32 bytes, base64url) | URL do organizador | só `sha256` |
 | Token do participante (32 bytes, base64url) | URL do participante | só `sha256` |
-| PIN (6 dígitos) | cabeça do participante | nada, nem hash |
 | Senha do grupo | combinada entre as pessoas | hash do Laravel |
 
-### Modo cofre
-1. Ao entrar, o servidor gera um par de chaves `crypto_box` para o participante. A pública fica em claro. A privada é cifrada (`crypto_secretbox`) com uma chave derivada por Argon2id de `token || PIN`, com salt próprio. O custo do Argon2id fica gravado na linha, para que mudar a configuração não inutilize cofres antigos.
+### Envelope selado
+1. Ao entrar, o servidor gera um par de chaves `crypto_box` para o participante. A pública fica em claro. A privada é cifrada (`crypto_secretbox`) com uma chave derivada do token do link. O token tem 256 bits, então não é preciso KDF lento.
 2. No sorteio, o servidor sela (`crypto_box_seal`) para a chave pública de cada pessoa um payload de **tamanho fixo** com versão do sorteio e id de quem ela tirou. Só isso é gravado, em `sealed_match`.
-3. Na revelação, token + PIN abrem a chave privada, que abre o envelope. PIN errado é detectado pela autenticação do `secretbox`.
+3. Na revelação, o token da URL abre a chave privada, que abre o envelope. Nada do par vai para sessão, cache ou log.
 
 Consequências:
-- Uma cópia do banco, mesmo com a `APP_KEY`, não revela pares: falta o token, que tem 256 bits. Por isso o PIN curto não é o elo fraco; contra tentativa online existe rate limit.
+- Uma cópia do banco, mesmo com a `APP_KEY`, não revela pares: falta o token, que só existe no link de cada pessoa.
 - O organizador não vê pares em nenhuma tela.
-- PIN esquecido não tem recuperação. Antes do sorteio a pessoa pode ser removida e entrar de novo; depois, só refazendo o sorteio sem ela.
-- **Limite honesto:** quem controla o servidor em execução pode alterar o código ou capturar token e PIN em uso. O cofre protege o banco e os backups, não contra um servidor malicioso.
-- **Limites da matemática:** com 3 participantes só existem dois resultados, então quem abre o próprio cofre deduz os outros pares. E quem organiza pode criar tantas exclusões que sobre uma única solução (ex.: 4 pessoas em que só A-B e C-D são permitidos).
+- Quem tem o link vê o resultado: ele é pessoal e não tem recuperação. Link perdido antes do sorteio: a pessoa é removida e entra de novo; depois, é preciso desfazer o sorteio.
+- **Limite honesto:** quem controla o servidor em execução pode alterar o código ou capturar tokens em uso. O envelope protege o banco e os backups.
+- **Limite da matemática:** com 3 participantes só existem dois resultados, então quem vê o próprio deduz os outros pares.
 
 ### O que NÃO pode vazar o par por outro caminho
 - `messages` e `gift_status` pertencem a quem **recebe**; nunca gravar id de quem presenteia. A autoria é só o lado: `giver` ou `receiver`.
-- O DevTools do Inertia fica desligado: ele grava em disco as props das páginas, inclusive as do cofre aberto.
-- Nenhum log, evento, exceção ou timestamp pode ligar as duas pontas. O participante que abre o cofre não tem nada atualizado na própria linha, e `participants` não tem `updated_at`: o horário do status do presente, cruzado com logs de acesso, apontaria quem presenteia.
-- Sessão em arquivo, **nunca no banco** (`SESSION_DRIVER=file`): ela guarda o cofre aberto e a última URL, que contém o token. No banco, uma cópia dele com a `APP_KEY` revelaria pares. O cache também fica em arquivo.
-- PIN, senha, endereço e mensagens não voltam para a sessão em erro de validação (`dontFlash`).
-- O cofre aberto fica em sessão cifrada (`SESSION_ENCRYPT=true`), expira em 30 min e guarda o id de quem foi tirado amarrado ao participante e à versão do sorteio.
+- O DevTools do Inertia fica desligado: ele grava em disco as props das páginas.
+- Nenhum log, evento, exceção ou horário pode ligar as duas pontas. Revelar não atualiza nada no banco, e `participants` não tem `updated_at`.
+- Sessão e cache em arquivo, **nunca no banco**: a sessão guarda a última URL, que contém o token. `SESSION_ENCRYPT=true`.
+- Senha, endereço e mensagens não voltam para a sessão em erro de validação (`dontFlash`).
 - Páginas com token: `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Cache-Control: no-store`.
 
 ## Sorteio
@@ -51,11 +49,10 @@ Expurgo: comando agendado apaga grupo e tudo ligado a ele 30 dias após `event_d
 ## Regras
 - Mínimo de 3 participantes para sortear.
 - Entrar exige: código válido, grupo destrancado, não sorteado, dentro do prazo e senha certa, se houver.
-- Remover participante e editar exclusões, só antes do sorteio. Depois, o caminho é "Desfazer sorteio" (volta a `drawn_at = null`, apaga envelopes, mensagens e status; `draw_version` **não** volta, senão um cofre aberto antes valeria no sorteio seguinte; o grupo segue trancado até o organizador destrancar), mudar e sortear de novo.
+- Remover participante e editar exclusões, só antes do sorteio. Depois, o caminho é "Desfazer sorteio" (volta a `drawn_at = null`, apaga envelopes, mensagens e status; `draw_version` **não** volta, para mostrar quantas vezes houve sorteio; o grupo segue trancado até o organizador destrancar), mudar e sortear de novo.
 - O organizador vê nomes, tamanho da lista de desejos (contagem) e se há endereço (sim/não). Não vê endereço, desejos nem mensagens.
-- Desejos, endereço e detalhes só aparecem para a própria pessoa e para quem a tirou, com o cofre aberto.
+- Desejos, endereço e detalhes só aparecem para a própria pessoa e para quem a tirou.
 - Rate limit por minuto: entrada 30 por IP e 30 por código; consulta de código 60 por IP; criação 5 por IP; mensagens 20 por IP; demais ações dos links 120 por IP.
-- PIN: 5 erros a cada 15 min por participante, contados sob trava (tentativas simultâneas entram em fila). Acertar o PIN não zera a conta. O bloqueio volta como erro do campo `pin`.
 - Confirmar o recebimento vale em qualquer status (presente entregue em mãos); depois disso, quem presenteia não altera mais o status.
 
 ## HTTP e páginas Inertia
@@ -66,7 +63,7 @@ Erros de ação via flash `toast: {type: 'success'|'error', message}` (`page.fla
 | `GET /` | `Home`: apresentação e formulário de criar grupo (mesmo `POST /grupos`) |
 | `GET /meus-grupos` | `MyGroups`: links guardados só no navegador (`localStorage`); o servidor não recebe a lista |
 | `POST /grupos` | `name, rules?, gift_value_cents?, location?, join_deadline?, event_date, password?` → redireciona para o link do organizador |
-| `GET /entrar/{code?}` · `POST /entrar` | `groups/Join` (`code, name, password?, pin, pin_confirmation`) → redireciona para o link do participante |
+| `GET /entrar/{code?}` · `POST /entrar` | `groups/Join` (`code, name, password?`) → redireciona para o link do participante |
 | `GET /o/{adminToken}` | `organizer/Show` |
 | `PATCH /o/{adminToken}` | editar `name, rules, gift_value_cents, location, join_deadline, event_date` |
 | `PUT /o/{adminToken}/senha` | `password` (null remove) |
@@ -77,14 +74,13 @@ Erros de ação via flash `toast: {type: 'success'|'error', message}` (`page.fla
 | `GET /p/{token}` | `participant/Show` |
 | `POST /p/{token}/desejos` · `PATCH` e `DELETE /p/{token}/desejos/{wish}` | `title, description, links[]` |
 | `PUT /p/{token}/entrega` | `address, delivery_notes` |
-| `POST /p/{token}/cofre` · `DELETE /p/{token}/cofre` | `pin`: abrir · fechar |
-| `POST /p/{token}/mensagens` | `side, body` (`giver` exige cofre aberto) |
-| `PUT /p/{token}/presente` | `status: bought|shipped, tracking_code?` (exige cofre aberto) |
+| `POST /p/{token}/mensagens` | `side, body` |
+| `PUT /p/{token}/presente` | `status: bought|shipped, tracking_code?` |
 | `PUT /p/{token}/recebido` | quem recebe confirma |
 
-Tamanhos máximos: grupo `name` 80, `rules` 2000, `location` 150, valor R$ 100.000, senha 4 a 72, `event_date` em até 2 anos; pessoa `name` 60, PIN 6 dígitos, `address` 500, `delivery_notes` 1000; desejo `title` 120, `description` 1000, 5 links de 2048; mensagem 1000; `tracking_code` 50.
+Tamanhos máximos: grupo `name` 80, `rules` 2000, `location` 150, valor R$ 100.000, senha 8 a 72, `event_date` em até 2 anos; pessoa `name` 60, `address` 500, `delivery_notes` 1000; desejo `title` 120, `description` 1000, 5 links de 2048; mensagem 1000; `tracking_code` 50.
 
-Depois de cada ação o redirecionamento é para a página do próprio link, sem usar `Referer` nem a URL anterior da sessão. Todas as respostas levam CSP sem script inline, `no-store` e `no-referrer`; só a Home pode ser indexada. As páginas com token cifram o histórico do navegador, e fechar o cofre o limpa.
+Depois de cada ação o redirecionamento é para a página do próprio link, sem usar `Referer` nem a URL anterior da sessão. Todas as respostas levam CSP sem script inline, `no-store` e `no-referrer`; só a Home pode ser indexada. As páginas com token cifram o histórico do navegador.
 
 ### Props
 ```ts
@@ -107,13 +103,13 @@ type Gift = { status: 'none' | 'bought' | 'shipped' | 'received'; tracking_code:
   me: { name: string; wishes: Wish[]; address: string | null; delivery_notes: string | null };
   participants: string[];
   receiving: { gift: Gift; messages: Message[] } | null;      // após o sorteio: conversa com quem me tirou
-  vault: { open: boolean; match: { name: string; wishes: Wish[]; address: string | null;
-    delivery_notes: string | null; gift: Gift; messages: Message[] } | null } }
+  match?: { name: string; wishes: Wish[]; address: string | null;
+    delivery_notes: string | null; gift: Gift; messages: Message[] } | null } // opcional do Inertia: só por partial reload
 ```
 
 ## Decisões de interface
-- O organizador **não** digita os participantes: cada pessoa entra com o código e cria o próprio PIN. Se o organizador cadastrasse alguém, teria o link dela. No lugar do campo "Adicionar" do layout fica o convite (código, copiar, WhatsApp).
-- A revelação segue o layout: PIN, envelope, contagem 3-2-1 e nome. Com `prefers-reduced-motion`, ou ao rever, vai direto ao nome.
+- O organizador **não** digita os participantes: cada pessoa entra com o código. Se o organizador cadastrasse alguém, teria o link dela. No lugar do campo "Adicionar" do layout fica o convite (código, copiar, WhatsApp).
+- A revelação segue o layout: envelope, contagem 3-2-1 e nome. O nome só é pedido ao servidor no clique (prop opcional `match`), nunca na carga inicial. Com `prefers-reduced-motion`, ou ao rever, vai direto ao nome.
 - Fontes (Fraunces e Inter) servidas pelo próprio site, sem chamadas a terceiros nas páginas com token.
 
 ## LGPD
@@ -129,10 +125,10 @@ Princípio: pedir o mínimo, mostrar só a quem precisa, guardar pouco tempo e d
 
 - **Não coletamos** e-mail, telefone, CPF nem data de nascimento. Sem analytics, sem terceiros, só cookies necessários (sessão e CSRF).
 - **Informação:** `GET /privacidade` (página `Privacy`, prop `contact: string | null`, de `PRIVACY_CONTACT` no `.env`), com link no rodapé, ao entrar e junto do endereço. A tela de entrar informa o que é coletado, por quanto tempo, e pede apelido a quem preferir não usar o nome. Menor de idade participa com o responsável.
-- **Acesso e portabilidade:** `GET /p/{token}/meus-dados` baixa um JSON com nome, desejos, entrega e as mensagens da conversa com quem a tirou, só o texto e o lado, sem id nem data. As mensagens que a pessoa enviou a quem ela tirou ficam de fora, porque poderiam revelar o par; o arquivo e a tela dizem isso, e elas continuam visíveis com o cofre aberto.
+- **Acesso e portabilidade:** `GET /p/{token}/meus-dados` baixa um JSON com nome, desejos, entrega e as mensagens da conversa com quem a tirou, só o texto e o lado, sem id nem data. As mensagens que a pessoa enviou a quem ela tirou ficam de fora, porque poderiam revelar o par; o arquivo e a tela dizem isso, e elas continuam visíveis no chat.
 - **Correção:** nome (antes do sorteio) por `PUT /p/{token}/nome`; desejos e entrega a qualquer momento.
-- **Eliminação:** `DELETE /p/{token}`, com `name` digitado para confirmar (sem PIN: quem o esqueceu não pode perder o direito). Antes do sorteio, sai do grupo e tudo é apagado. Depois, apaga desejos, endereço, detalhes, rastreio e a conversa com quem a tirou, e marca `left` (booleano, sem horário). O nome e as mensagens que ela enviou a quem tirou ficam até o expurgo: apagá-las mostraria quem era o par. Se o sorteio for desfeito, quem tem `left` é removido de vez. O link continua abrindo, para ver quem tirou.
-- **Encerramento:** `DELETE /o/{adminToken}`, com `name` do grupo digitado para confirmar, apaga o grupo inteiro na hora. As duas exclusões rodam em `GroupTransaction`.
+- **Eliminação:** `DELETE /p/{token}`, com confirmação na tela. Antes do sorteio, sai do grupo e tudo é apagado. Depois, apaga desejos, endereço, detalhes, rastreio e a conversa com quem a tirou, e marca `left` (booleano, sem horário). O nome e as mensagens que ela enviou a quem tirou ficam até o expurgo: apagá-las mostraria quem era o par. Se o sorteio for desfeito, quem tem `left` é removido de vez. O link continua abrindo, para ver quem tirou.
+- **Encerramento:** `DELETE /o/{adminToken}`, com confirmação na tela, apaga o grupo inteiro na hora. As duas exclusões rodam em `GroupTransaction`.
 - **Retenção:** endereço, detalhes e rastreio são apagados 10 dias após a troca; o resto, 30 dias após. Teto absoluto: 13 meses desde a criação, mesmo que a data mude. `PRAGMA secure_delete = ON` e `wal_checkpoint(TRUNCATE)` após exclusões e expurgo. Entradas vencidas do cache de limites são limpas por tarefa agendada, sem zerar contadores ativos.
 - **Deploy:** backups de no máximo 7 dias, com expurgo reaplicado ao restaurar; log de acesso desligado em `/p/` e `/o/` (mascarar só o token não basta: IP e hora também ligam as pontas); `PRIVACY_CONTACT` obrigatório em produção.
 
@@ -142,8 +138,7 @@ Nenhuma medida técnica garante conformidade sozinha: quem publica o sistema é 
 - `messages.created_at` guarda só a data (a ordem vem do id): horário exato + log de acesso permitiria ligar as duas pontas. O chat mostra o dia.
 - **Par forçado:** o sorteio é recusado se alguma pessoa só tiver um destino possível. `feasibility` ganha `forced_names: string[]`, e `feasible` só é verdadeiro sem travados nem forçados.
 - **Transparência:** `participant/Show` ganha `exclusions: { a: string; b: string }[]`. Com `group.draw_version`, cada pessoa vê as restrições e quantas vezes o sorteio foi feito.
-- Cofre: abrir e fechar destroem a sessão anterior; sessões vencidas são apagadas por tarefa agendada.
-- Limites: até 100 pessoas por grupo, 30 desejos por pessoa, 20 aberturas de cofre por participante a cada 15 min; IPv6 contado por /64; senha de grupo com 8 caracteres ou mais, com contagem de erros por código em janela longa sem barrar quem acerta; PIN recusa sequências e repetições (`123456`, `000000`).
+- Limites: até 100 pessoas por grupo e 30 desejos por pessoa; IPv6 contado por /64; senha de grupo com 8 caracteres ou mais, com contagem de erros por código em janela longa sem barrar quem acerta.
 - Produção: `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, HSTS, proxies confiáveis explícitos, `/p/` e `/o/` fora do log de acesso, sessões fora dos backups.
 - Inevitável sem identidade: o organizador pode remover alguém e entrar com o mesmo nome, ou refazer o sorteio. A transparência acima ajuda o grupo a perceber.
 - Depois do sorteio, `wishes_count` e `has_address` vão como `null` para o organizador: mudanças ali poderiam apontar quem agiu.
