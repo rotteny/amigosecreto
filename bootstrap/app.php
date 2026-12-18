@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\ExceptionRenderer;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,12 +16,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(SecurityHeaders::class);
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        ExceptionRenderer::register($exceptions);
+
         $exceptions->dontFlash(['pin', 'pin_confirmation', 'password', 'address', 'delivery_notes', 'body']);
 
         $exceptions->shouldRenderJsonWhen(
